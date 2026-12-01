@@ -37,6 +37,13 @@ namespace server.Repositories
                 .FirstOrDefaultAsync(s => s.Id == id);
         }
 
+        public async Task<int> GetOpenTicketsCountAsync(Guid softwareId)
+        {
+            return await _context.Tickets
+                .AsNoTracking()
+                .CountAsync(t => t.SoftwareId == softwareId && t.Status != TicketStatus.CLOSED && t.Status != TicketStatus.DRAFT);
+        }
+
         public async Task<List<SoftwareDto>> GetSoftwaresAsync(bool myOnly, Guid currentUserId, string? search = null)
         {
             var query = _context.Softwares.AsNoTracking();
@@ -78,6 +85,23 @@ namespace server.Repositories
                 .Where(d => d.IsActive)
                 .OrderBy(d => d.FullName)
                 .ToListAsync();
+        }
+
+        public async Task<Dictionary<Guid, int>> GetActiveTicketCountsAsync(Guid? softwareId = null)
+        {
+            var query = _context.Tickets
+                .AsNoTracking()
+                .Where(t => t.AssigneeId != null && t.Status != TicketStatus.CLOSED && t.Status != TicketStatus.DRAFT);
+
+            if (softwareId.HasValue)
+            {
+                query = query.Where(t => t.SoftwareId == softwareId.Value);
+            }
+
+            return await query
+                .GroupBy(t => t.AssigneeId!.Value)
+                .Select(g => new { DeveloperId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.DeveloperId, x => x.Count);
         }
 
         public async Task<TeamMember?> GetTeamMemberByIdAsync(Guid userId)

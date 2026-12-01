@@ -134,17 +134,38 @@ namespace server.Services
         public async Task<List<UserDto>> GetActiveDevelopersAsync()
         {
             var developers = await _repository.GetActiveDevelopersAsync();
-            return developers.Select(d => new UserDto
+            var counts = await _repository.GetActiveTicketCountsAsync();
+            return developers
+                .Select(d => ToUserDto(d, counts.GetValueOrDefault(d.Id, 0)))
+                .ToList();
+        }
+
+        public async Task<SoftwareDetailsDto?> GetSoftwareByIdAsync(Guid softwareId, Guid currentUserId)
+        {
+            var software = await _repository.GetByIdWithDetailsAsync(softwareId);
+            if (software == null)
             {
-                Id = d.Id,
-                Login = d.Login,
-                FullName = d.FullName,
-                Email = d.Email,
-                Position = d.Position,
-                Role = nameof(Developer),
-                IsActive = d.IsActive,
-                RegisteredByLogin = null
-            }).ToList();
+                return null;
+            }
+
+            var openTicketsCount = await _repository.GetOpenTicketsCountAsync(softwareId);
+            var counts = await _repository.GetActiveTicketCountsAsync(softwareId);
+
+            return new SoftwareDetailsDto
+            {
+                Id = software.Id,
+                Name = software.Name,
+                ContactEmail = software.ContactEmail,
+                TechStack = software.TechStack,
+                OwnerId = software.OwnerId,
+                OwnerName = software.Owner != null ? software.Owner.FullName : string.Empty,
+                IsInMyList = software.OwnerId == currentUserId || software.Members.Any(m => m.Id == currentUserId),
+                OpenTicketsCount = openTicketsCount,
+                Components = MapComponents(software),
+                Releases = MapReleases(software),
+                Environments = MapEnvironments(software),
+                Developers = MapParticipatingDevelopers(software, counts)
+            };
         }
 
         public async Task<bool> AddToMyListAsync(Guid softwareId, Guid currentUserId)
@@ -178,39 +199,16 @@ namespace server.Services
                 return null;
             }
 
-            var participatingDevs = software.Members
-                .OfType<Developer>()
-                .Where(d => d.IsActive)
-                .Select(d => new UserDto
-                {
-                    Id = d.Id,
-                    Login = d.Login,
-                    FullName = d.FullName,
-                    Email = d.Email,
-                    Position = d.Position,
-                    Role = "Developer",
-                    IsActive = d.IsActive
-                })
-                .OrderBy(d => d.FullName)
-                .ToList();
+            var counts = await _repository.GetActiveTicketCountsAsync(softwareId);
 
             return new SoftwareParamsDto
             {
                 SoftwareId = software.Id,
                 SoftwareName = software.Name,
-                Components = software.Components
-                    .OrderBy(c => c.Name)
-                    .Select(c => new ComponentDto { Id = c.Id, Name = c.Name })
-                    .ToList(),
-                Releases = software.Releases
-                    .OrderBy(r => r.VersionTag)
-                    .Select(r => new ReleaseDto { Id = r.Id, VersionTag = r.VersionTag, IsReleased = r.IsReleased })
-                    .ToList(),
-                Environments = software.Environments
-                    .OrderBy(e => e.Name)
-                    .Select(e => new EnvironmentDto { Id = e.Id, Name = e.Name })
-                    .ToList(),
-                Developers = participatingDevs
+                Components = MapComponents(software),
+                Releases = MapReleases(software),
+                Environments = MapEnvironments(software),
+                Developers = MapParticipatingDevelopers(software, counts)
             };
         }
 
@@ -330,6 +328,43 @@ namespace server.Services
             return new ReleaseDto { Id = release.Id, VersionTag = release.VersionTag, IsReleased = release.IsReleased };
         }
 
+        public async Task<List<UserDto>> UpdateDevelopersAsync(Guid softwareId, UpdateSoftwareDevelopersDto dto, Guid currentUserId)
+        {
+            var software = await ValidateOwnerAccessAsync(softwareId, currentUserId);
+            var distinctIds = (dto.DeveloperIds ?? new List<Guid>()).Distinct().ToList();
+
+            var developers = distinctIds.Count > 0
+                ? await _repository.GetDevelopersByIdsAsync(distinctIds)
+                : new List<Developer>();
+
+            if (developers.Count != distinctIds.Count)
+            {
+                throw new ArgumentException("Один или несколько указанных разработчиков не найдены или деактивированы.");
+            }
+
+            var currentDevelopers = software.Members.OfType<Developer>().ToList();
+            foreach (var existing in currentDevelopers)
+            {
+                if (!distinctIds.Contains(existing.Id))
+                {
+                    software.Members.Remove(existing);
+                }
+            }
+
+            foreach (var dev in developers)
+            {
+                if (!software.Members.Any(m => m.Id == dev.Id))
+                {
+                    software.Members.Add(dev);
+                }
+            }
+
+            await _repository.SaveChangesAsync();
+
+            var counts = await _repository.GetActiveTicketCountsAsync(softwareId);
+            return MapParticipatingDevelopers(software, counts);
+        }
+
         private async Task<Software> ValidateOwnerAccessAsync(Guid softwareId, Guid currentUserId)
         {
             var software = await _repository.GetByIdWithDetailsAsync(softwareId);
@@ -369,6 +404,56 @@ namespace server.Services
             }
 
             return list;
+        }
+
+        private static List<ComponentDto> MapComponents(Software software)
+        {
+            return software.Components
+                .OrderBy(c => c.Name)
+                .Select(c => new ComponentDto { Id = c.Id, Name = c.Name })
+                .ToList();
+        }
+
+        private static List<ReleaseDto> MapReleases(Software software)
+        {
+            return software.Releases
+                .OrderBy(r => r.VersionTag)
+                .Select(r => new ReleaseDto { Id = r.Id, VersionTag = r.VersionTag, IsReleased = r.IsReleased })
+                .ToList();
+        }
+
+        private static List<EnvironmentDto> MapEnvironments(Software software)
+        {
+            return software.Environments
+                .OrderBy(e => e.Name)
+                .Select(e => new EnvironmentDto { Id = e.Id, Name = e.Name })
+                .ToList();
+        }
+
+        private static List<UserDto> MapParticipatingDevelopers(Software software, Dictionary<Guid, int> ticketCounts)
+        {
+            return software.Members
+                .OfType<Developer>()
+                .Where(d => d.IsActive)
+                .Select(d => ToUserDto(d, ticketCounts.GetValueOrDefault(d.Id, 0)))
+                .OrderBy(d => d.FullName)
+                .ToList();
+        }
+
+        private static UserDto ToUserDto(Developer developer, int activeTicketsCount)
+        {
+            return new UserDto
+            {
+                Id = developer.Id,
+                Login = developer.Login,
+                FullName = developer.FullName,
+                Email = developer.Email,
+                Position = developer.Position,
+                Role = nameof(Developer),
+                IsActive = developer.IsActive,
+                RegisteredByLogin = null,
+                ActiveTicketsCount = activeTicketsCount
+            };
         }
     }
 }

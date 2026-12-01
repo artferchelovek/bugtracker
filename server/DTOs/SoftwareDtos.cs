@@ -78,4 +78,25 @@ namespace server.DTOs
         public List<EnvironmentDto> Environments { get; set; } = new();
         public List<UserDto> Developers { get; set; } = new();
     }
+
+    public class SoftwareDetailsDto
+    {
+        public Guid Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string? ContactEmail { get; set; }
+        public string? TechStack { get; set; }
+        public Guid OwnerId { get; set; }
+        public string OwnerName { get; set; } = string.Empty;
+        public bool IsInMyList { get; set; }
+        public int OpenTicketsCount { get; set; }
+        public List<ComponentDto> Components { get; set; } = new();
+        public List<ReleaseDto> Releases { get; set; } = new();
+        public List<EnvironmentDto> Environments { get; set; } = new();
+        public List<UserDto> Developers { get; set; } = new();
+    }
+
+    public class UpdateSoftwareDevelopersDto
+    {
+        public List<Guid> DeveloperIds { get; set; } = new();
+    }
 }
