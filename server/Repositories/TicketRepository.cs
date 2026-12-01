@@ -21,6 +21,11 @@ namespace server.Repositories
             return await _context.Softwares.AnyAsync(s => s.Id == softwareId);
         }
 
+        public async Task<bool> AdministratorExistsAsync(Guid userId)
+        {
+            return await _context.Administrators.AsNoTracking().AnyAsync(a => a.Id == userId);
+        }
+
         public async Task<TeamMember?> GetTeamMemberByIdAsync(Guid userId)
         {
             return await _context.TeamMembers.FirstOrDefaultAsync(m => m.Id == userId);
@@ -50,9 +55,12 @@ namespace server.Repositories
                 .FirstOrDefaultAsync(d => d.Id == developerId && d.IsActive && d.ParticipatingSoftwares.Any(s => s.Id == softwareId));
         }
 
-        public async Task<bool> TicketExistsInSoftwareAsync(Guid ticketId, Guid softwareId)
+        public async Task<bool> NonDraftTicketExistsInSoftwareAsync(Guid ticketId, Guid softwareId)
         {
-            return await _context.Tickets.AnyAsync(t => t.Id == ticketId && t.SoftwareId == softwareId);
+            return await _context.Tickets.AnyAsync(t =>
+                t.Id == ticketId &&
+                t.SoftwareId == softwareId &&
+                t.Status != TicketStatus.DRAFT);
         }
 
         public async Task<bool> HasDuplicatesAsync(Guid ticketId)
@@ -216,6 +224,45 @@ namespace server.Repositories
                 .Include(t => t.History)
                     .ThenInclude(h => h.ChangedBy)
                 .FirstOrDefaultAsync(t => t.Id == ticketId && t.SoftwareId == softwareId);
+        }
+
+        public async Task<bool> TryTakeTicketInWorkAsync(
+            Guid ticketId,
+            Guid softwareId,
+            TicketStatus expectedStatus,
+            Guid? expectedAssigneeId,
+            Guid developerId,
+            DateTime updatedAt,
+            IEnumerable<TicketHistory> historyEntries)
+        {
+            _context.ChangeTracker.Clear();
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+
+            var query = _context.Tickets.Where(t =>
+                t.Id == ticketId &&
+                t.SoftwareId == softwareId &&
+                t.Status == expectedStatus);
+
+            query = expectedAssigneeId.HasValue
+                ? query.Where(t => t.AssigneeId == expectedAssigneeId.Value)
+                : query.Where(t => t.AssigneeId == null);
+
+            var affected = await query.ExecuteUpdateAsync(setters => setters
+                .SetProperty(t => t.Status, TicketStatus.IN_PROGRESS)
+                .SetProperty(t => t.AssigneeId, developerId)
+                .SetProperty(t => t.UpdatedAt, updatedAt));
+
+            if (affected != 1)
+            {
+                return false;
+            }
+
+            _context.TicketHistories.AddRange(historyEntries);
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            return true;
         }
 
         public void Add(Ticket ticket)

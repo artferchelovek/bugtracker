@@ -52,13 +52,20 @@ namespace server.Controllers
         public async Task<IActionResult> DownloadAttachmentAsync(Guid softwareId, Guid ticketId, Guid attachmentId)
         {
             var userId = GetCurrentUserId();
-            var result = await _service.DownloadAttachmentAsync(softwareId, ticketId, attachmentId, userId);
-            if (result == null)
+            try
             {
-                return NotFound(new { Message = "Файл не найден." });
-            }
+                var result = await _service.DownloadAttachmentAsync(softwareId, ticketId, attachmentId, userId);
+                if (result == null)
+                {
+                    return NotFound(new { Message = "Файл не найден." });
+                }
 
-            return File(result.Content, result.ContentType, result.FileName);
+                return File(result.Content, result.ContentType, result.FileName);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { Message = ex.Message });
+            }
         }
 
         [HttpDelete("{attachmentId:guid}")]

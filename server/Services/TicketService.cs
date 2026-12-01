@@ -18,18 +18,21 @@ namespace server.Services
 
         public async Task<List<TicketListItemDto>> GetTicketsAsync(Guid softwareId, Guid currentUserId, TicketFilterDto filter)
         {
+            await EnsureActiveUserAsync(currentUserId);
             await EnsureSoftwareExistsAsync(softwareId);
             return await _repository.GetTicketsAsync(softwareId, currentUserId, filter);
         }
 
         public async Task<TicketSummaryDto> GetSummaryAsync(Guid softwareId, Guid currentUserId)
         {
+            await EnsureActiveUserAsync(currentUserId);
             await EnsureSoftwareExistsAsync(softwareId);
             return await _repository.GetSummaryAsync(softwareId, currentUserId);
         }
 
         public async Task<TicketDetailsDto?> GetTicketByIdAsync(Guid softwareId, Guid ticketId, Guid currentUserId)
         {
+            await EnsureActiveUserAsync(currentUserId);
             var ticket = await _repository.GetByIdWithDetailsAsync(ticketId, softwareId);
             if (ticket == null || (ticket.Status == TicketStatus.DRAFT && ticket.ReporterId != currentUserId))
             {
@@ -285,6 +288,7 @@ namespace server.Services
         {
             var developer = await GetRequiredDeveloperAsync(currentUserId);
             var ticket = await GetRequiredTicketAsync(ticketId, softwareId, currentUserId);
+            await EnsureDeveloperInSoftwareAsync(developer.Id, softwareId);
 
             if (ticket.Status == TicketStatus.READY_FOR_TEST)
             {
@@ -298,23 +302,31 @@ namespace server.Services
                 throw new InvalidOperationException("Взять в работу можно только тикет в статусе OPEN, REOPENED или вернуть свой READY_FOR_TEST.");
             }
 
+            var expectedStatus = ticket.Status;
+            var expectedAssigneeId = ticket.AssigneeId;
             var now = DateTime.UtcNow;
             var historyEntries = new List<TicketHistory>();
 
             if (ticket.AssigneeId != developer.Id)
             {
                 historyEntries.Add(CreateHistoryEntry(ticket.Id, developer.Id, "assignee", ticket.Assignee?.FullName, developer.FullName, now));
-                ticket.AssigneeId = developer.Id;
-                ticket.Assignee = developer;
             }
 
-            var oldStatus = ticket.Status.ToString();
-            ticket.Status = TicketStatus.IN_PROGRESS;
-            ticket.UpdatedAt = now;
-            historyEntries.Add(CreateHistoryEntry(ticket.Id, developer.Id, "status", oldStatus, TicketStatus.IN_PROGRESS.ToString(), now));
+            historyEntries.Add(CreateHistoryEntry(ticket.Id, developer.Id, "status", expectedStatus.ToString(), TicketStatus.IN_PROGRESS.ToString(), now));
 
-            _repository.AddHistoryRange(historyEntries);
-            await _repository.SaveChangesAsync();
+            var taken = await _repository.TryTakeTicketInWorkAsync(
+                ticket.Id,
+                softwareId,
+                expectedStatus,
+                expectedAssigneeId,
+                developer.Id,
+                now,
+                historyEntries);
+
+            if (!taken)
+            {
+                throw new InvalidOperationException("Тикет уже был взят в работу или изменён другим пользователем.");
+            }
 
             var updated = await _repository.GetByIdWithDetailsAsync(ticket.Id, softwareId);
             return MapToDetailsDto(updated!);
@@ -324,6 +336,7 @@ namespace server.Services
         {
             var developer = await GetRequiredDeveloperAsync(currentUserId);
             var ticket = await GetRequiredTicketAsync(ticketId, softwareId, currentUserId);
+            await EnsureDeveloperInSoftwareAsync(developer.Id, softwareId);
 
             if (ticket.Status != TicketStatus.IN_PROGRESS)
             {
@@ -380,6 +393,7 @@ namespace server.Services
             if (!ticket.AssigneeId.HasValue)
             {
                 ticket.AssigneeId = developer.Id;
+                ticket.Assignee = developer;
                 historyEntries.Add(CreateHistoryEntry(ticket.Id, developer.Id, "assignee", null, developer.FullName, now));
             }
 
@@ -399,12 +413,20 @@ namespace server.Services
         {
             var developer = await GetRequiredDeveloperAsync(currentUserId);
             var ticket = await GetRequiredTicketAsync(ticketId, softwareId, currentUserId);
+            await EnsureDeveloperInSoftwareAsync(developer.Id, softwareId);
 
             if (ticket.Status != TicketStatus.OPEN &&
                 ticket.Status != TicketStatus.IN_PROGRESS &&
                 ticket.Status != TicketStatus.REOPENED)
             {
                 throw new InvalidOperationException("Отклонить можно только тикет в статусе OPEN, IN_PROGRESS или REOPENED.");
+            }
+
+            if (ticket.Status == TicketStatus.IN_PROGRESS &&
+                ticket.AssigneeId.HasValue &&
+                ticket.AssigneeId.Value != developer.Id)
+            {
+                throw new UnauthorizedAccessException("Только назначенный разработчик может отклонить тикет, находящийся в работе.");
             }
 
             var reasonText = ValidateRequiredText(dto.ReasonText, "Текстовое пояснение причины отклонения обязательно.");
@@ -422,9 +444,9 @@ namespace server.Services
                     throw new ArgumentException("Тикет не может быть дубликатом самого себя.");
                 }
 
-                if (!await _repository.TicketExistsInSoftwareAsync(dto.DuplicateOfId.Value, softwareId))
+                if (!await _repository.NonDraftTicketExistsInSoftwareAsync(dto.DuplicateOfId.Value, softwareId))
                 {
-                    throw new ArgumentException("Исходный тикет не найден в текущем проекте.");
+                    throw new ArgumentException("Исходный тикет не найден в текущем проекте или является черновиком.");
                 }
 
                 duplicateOfId = dto.DuplicateOfId.Value;
@@ -432,24 +454,31 @@ namespace server.Services
 
             var now = DateTime.UtcNow;
             var oldStatus = ticket.Status.ToString();
+            var historyEntries = new List<TicketHistory>();
+
+            if (!ticket.AssigneeId.HasValue)
+            {
+                ticket.AssigneeId = developer.Id;
+                ticket.Assignee = developer;
+                historyEntries.Add(CreateHistoryEntry(ticket.Id, developer.Id, "assignee", null, developer.FullName, now));
+            }
 
             ticket.RejectionReason = dto.RejectionReason;
             ticket.StatusReasonText = reasonText;
             ticket.DuplicateOfId = duplicateOfId;
-            ticket.AssigneeId ??= developer.Id;
             ticket.Status = TicketStatus.REJECTED;
             ticket.UpdatedAt = now;
 
-            var history = CreateHistoryEntry(
+            historyEntries.Add(CreateHistoryEntry(
                 ticket.Id,
                 developer.Id,
                 "status",
                 oldStatus,
                 TicketStatus.REJECTED.ToString(),
                 now,
-                dto.RejectionReason);
+                dto.RejectionReason));
 
-            _repository.AddHistoryRange(new[] { history });
+            _repository.AddHistoryRange(historyEntries);
             await _repository.SaveChangesAsync();
 
             var updated = await _repository.GetByIdWithDetailsAsync(ticket.Id, softwareId);
@@ -597,6 +626,33 @@ namespace server.Services
             if (!await _repository.SoftwareExistsAsync(softwareId))
             {
                 throw new KeyNotFoundException("Программное обеспечение не найдено.");
+            }
+        }
+
+        private async Task EnsureActiveUserAsync(Guid userId)
+        {
+            var member = await _repository.GetTeamMemberByIdAsync(userId);
+            if (member != null)
+            {
+                if (!member.IsActive)
+                {
+                    throw new UnauthorizedAccessException("Пользователь деактивирован.");
+                }
+
+                return;
+            }
+
+            if (!await _repository.AdministratorExistsAsync(userId))
+            {
+                throw new UnauthorizedAccessException("Пользователь не найден или деактивирован.");
+            }
+        }
+
+        private async Task EnsureDeveloperInSoftwareAsync(Guid developerId, Guid softwareId)
+        {
+            if (await _repository.GetDeveloperInSoftwareAsync(developerId, softwareId) == null)
+            {
+                throw new UnauthorizedAccessException("Действие доступно только разработчику, назначенному на данный проект.");
             }
         }
 

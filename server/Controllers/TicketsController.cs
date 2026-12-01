@@ -20,6 +20,7 @@ namespace server.Controllers
         [HttpGet]
         [ProducesResponseType(typeof(List<TicketListItemDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public Task<IActionResult> GetTicketsAsync(Guid softwareId, [FromQuery] TicketFilterDto filter)
         {
@@ -29,6 +30,7 @@ namespace server.Controllers
         [HttpGet("summary")]
         [ProducesResponseType(typeof(TicketSummaryDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public Task<IActionResult> GetSummaryAsync(Guid softwareId)
         {
@@ -38,16 +40,24 @@ namespace server.Controllers
         [HttpGet("{id:guid}")]
         [ProducesResponseType(typeof(TicketDetailsDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetTicketByIdAsync(Guid softwareId, Guid id)
         {
             var userId = GetCurrentUserId();
-            var result = await _service.GetTicketByIdAsync(softwareId, id, userId);
-            if (result == null)
+            try
             {
-                return NotFound(new { Message = "Тикет не найден в выбранном проекте." });
+                var result = await _service.GetTicketByIdAsync(softwareId, id, userId);
+                if (result == null)
+                {
+                    return NotFound(new { Message = "Тикет не найден в выбранном проекте." });
+                }
+                return Ok(result);
             }
-            return Ok(result);
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { Message = ex.Message });
+            }
         }
 
         [HttpPost]

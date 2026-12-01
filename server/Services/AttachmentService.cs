@@ -31,6 +31,7 @@ namespace server.Services
 
         public async Task<List<AttachmentDto>> GetAttachmentsAsync(Guid softwareId, Guid ticketId, Guid currentUserId)
         {
+            await GetRequiredActiveMemberAsync(currentUserId);
             var ticket = await _repository.GetTicketInSoftwareAsync(ticketId, softwareId);
             if (ticket == null || (ticket.Status == TicketStatus.DRAFT && ticket.ReporterId != currentUserId))
             {
@@ -144,6 +145,7 @@ namespace server.Services
             Guid attachmentId,
             Guid currentUserId)
         {
+            await GetRequiredActiveMemberAsync(currentUserId);
             var attachment = await _repository.GetByIdInTicketAsync(attachmentId, ticketId, softwareId);
             if (attachment == null || (attachment.Ticket != null && attachment.Ticket.Status == TicketStatus.DRAFT && attachment.Ticket.ReporterId != currentUserId))
             {
