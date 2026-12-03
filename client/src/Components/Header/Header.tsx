@@ -1,10 +1,21 @@
 import styles from "./Header.module.css";
 
-export default function Header() {
+import type { User } from "../../logic/auth.ts";
+import { useNavigate } from "react-router";
+
+interface HeaderProps {
+  user: User;
+}
+
+export default function Header({ user }: HeaderProps) {
+  const navigate = useNavigate();
+
   return (
     <div className={styles.headerContainer}>
       <div className={styles.leftPart}>
-        <p className={styles.title}>BUGTRACKER</p>
+        <p className={styles.title} onClick={() => navigate("/")}>
+          BUGTRACKER
+        </p>
 
         <select className={styles.projectList} name="projects" id="projects">
           <option value="default">default</option>
@@ -19,8 +30,8 @@ export default function Header() {
       <div className={styles.profile}>
         <span className="material-symbols-outlined">account_circle</span>
         <div className={styles.profileInfo}>
-          <p className={styles.name}>Артём Шутов</p>
-          <p className={styles.role}>QA тестировщик</p>
+          <p className={styles.name}>{user.FullName}</p>
+          <p className={styles.role}>{user.Role}</p>
         </div>
       </div>
     </div>

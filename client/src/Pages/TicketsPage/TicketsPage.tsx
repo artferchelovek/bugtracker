@@ -1,11 +1,22 @@
 import styles from "./TicketsPage.module.css";
 import SideMenu from "../../Components/SideMenu/SideMenu.tsx";
+import { useAuth } from "../../logic/authContext.ts";
+import { Navigate } from "react-router";
+import Header from "../../Components/Header/Header.tsx";
 
 export default function TicketsPage() {
+  const { user } = useAuth();
+
+  if (!user) {
+    return <Navigate to={"/login"} />;
+  }
   return (
     <div className={styles.ticketContainer}>
-      <SideMenu />
-      <div className={styles.content}>mainContent</div>
+      <Header user={user} />
+      <div className={styles.container}>
+        <SideMenu type={user.Role} />
+        <div className={styles.content}>mainContent</div>
+      </div>
     </div>
   );
 }

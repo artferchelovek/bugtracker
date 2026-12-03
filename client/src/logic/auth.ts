@@ -6,7 +6,7 @@ export interface User {
   FullName: string;
   Email: string;
   Position: string;
-  Role: string;
+  Role: "Tester" | "Admin" | "Developer";
   IsActive: boolean;
   RegisteredByLogin: string | null;
 }

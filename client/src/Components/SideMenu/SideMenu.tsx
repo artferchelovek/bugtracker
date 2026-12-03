@@ -1,16 +1,17 @@
 import styles from "./SideMenu.module.css";
 import { useLocation, useNavigate } from "react-router";
+import type { User } from "../../logic/auth.ts";
 
 interface SideMenuProps {
-  type?: "worker" | "tester";
+  type?: User["Role"];
 }
 
-export default function SideMenu({ type = "worker" }: SideMenuProps) {
+export default function SideMenu({ type = "Developer" }: SideMenuProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const path = location.pathname.split("/")[1];
+  const path = location.pathname.split("/").reverse()[0];
 
-  if (type === "worker") {
+  if (type === "Developer") {
     return (
       <div className={styles.sideMenu}>
         <div className={styles.menu}>
@@ -39,6 +40,38 @@ export default function SideMenu({ type = "worker" }: SideMenuProps) {
           <p className={styles.menuLabel}>
             <span className="material-symbols-outlined">settings</span>
             Метрики сборки
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (type === "Tester") {
+    return (
+      <div className={styles.sideMenu}>
+        <div className={styles.menu}>
+          <p className={styles.menuTitle}>РАБОТА С ДЕФЕКТАМИ</p>
+
+          <p
+            className={`${styles.menuLabel} ${path === "add" ? styles.active : ""}`}
+            onClick={() => navigate("/tickets/add")}
+          >
+            <span className="material-symbols-outlined">add</span>Создать тикет
+          </p>
+
+          <p
+            className={`${styles.menuLabel} ${path === "tickets" ? styles.active : ""}`}
+            onClick={() => navigate("/tickets")}
+          >
+            <span className="material-symbols-outlined">inbox</span>Все тикеты
+          </p>
+
+          <p
+            className={`${styles.menuLabel} ${path === "queue" ? styles.active : ""}`}
+            onClick={() => navigate("/tickets/queue")}
+          >
+            <span className="material-symbols-outlined">menu</span>Очередь
+            верификации
           </p>
         </div>
       </div>
