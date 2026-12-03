@@ -9,7 +9,7 @@ import { useNavigate } from "react-router";
 import { useAuth } from "../../logic/authContext.ts";
 
 const emptyForm: ICreateUserForm = {
-  fullName: "",
+  full_name: "",
   login: "",
   password: "",
   role: "",
@@ -84,14 +84,14 @@ export default function AdminPage() {
         <p>Создать пользователя</p>
 
         <div className={styles.userField}>
-          <label htmlFor="fullName">Фамилия Имя</label>
+          <label htmlFor="full_name">Фамилия Имя</label>
           <input
-            id="fullName"
+            id="full_name"
             type="text"
             required
-            value={formData.fullName}
+            value={formData.full_name}
             onChange={(event) =>
-              setFormData({ ...formData, fullName: event.target.value })
+              setFormData({ ...formData, full_name: event.target.value })
             }
           />
         </div>

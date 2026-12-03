@@ -2,7 +2,7 @@ import { api } from "./api.ts";
 import type { User } from "./auth.ts";
 
 export interface ICreateUserForm {
-  fullName: string;
+  full_name: string;
   login: string;
   password: string;
   role: string;
