@@ -6,7 +6,7 @@ using server.Services;
 namespace server.Controllers
 {
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("api/software")]
     [Authorize]
     public class SoftwareController : ControllerBase
     {
@@ -20,7 +20,9 @@ namespace server.Controllers
         [HttpGet]
         [ProducesResponseType(typeof(List<SoftwareDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        public async Task<IActionResult> GetSoftwaresAsync([FromQuery] bool myOnly = false, [FromQuery] string? search = null)
+        public async Task<IActionResult> GetSoftwaresAsync(
+            [FromQuery(Name = "my_only")] bool myOnly = false,
+            [FromQuery(Name = "search")] string? search = null)
         {
             var userId = GetCurrentUserId();
             var result = await _service.GetSoftwaresAsync(myOnly, userId, search);
@@ -35,6 +37,21 @@ namespace server.Controllers
         public async Task<IActionResult> GetActiveDevelopersAsync()
         {
             var result = await _service.GetActiveDevelopersAsync();
+            return Ok(result);
+        }
+
+        [HttpGet("{id:guid}")]
+        [ProducesResponseType(typeof(SoftwareDetailsDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetSoftwareByIdAsync(Guid id)
+        {
+            var userId = GetCurrentUserId();
+            var result = await _service.GetSoftwareByIdAsync(id, userId);
+            if (result == null)
+            {
+                return NotFound(new { Message = "Программное обеспечение не найдено." });
+            }
             return Ok(result);
         }
 
@@ -224,6 +241,35 @@ namespace server.Controllers
             catch (UnauthorizedAccessException ex)
             {
                 return StatusCode(StatusCodes.Status403Forbidden, new { Message = ex.Message });
+            }
+        }
+
+        [HttpPut("{id:guid}/developers")]
+        [Authorize(Roles = "Tester")]
+        [ProducesResponseType(typeof(List<UserDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> UpdateDevelopersAsync(Guid id, [FromBody] UpdateSoftwareDevelopersDto dto)
+        {
+            var userId = GetCurrentUserId();
+            try
+            {
+                var result = await _service.UpdateDevelopersAsync(id, dto, userId);
+                return Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { Message = ex.Message });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { Message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { Message = ex.Message });
             }
         }
 

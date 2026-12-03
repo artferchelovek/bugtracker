@@ -18,6 +18,9 @@ services:
       AdminSeed__Login: ${ADMIN_SEED_LOGIN:?Set ADMIN_SEED_LOGIN in .env}
       AdminSeed__Email: ${ADMIN_SEED_EMAIL:?Set ADMIN_SEED_EMAIL in .env}
       AdminSeed__Password: ${ADMIN_SEED_PASSWORD:?Set ADMIN_SEED_PASSWORD in .env}
+      Storage__AttachmentsPath: "/app/storage/attachments"
+    volumes:
+      - attachments_data:/app/storage/attachments
     depends_on:
       postgres:
         condition: service_healthy
@@ -40,3 +43,4 @@ services:
 
 volumes:
   postgres_data:
+  attachments_data:
