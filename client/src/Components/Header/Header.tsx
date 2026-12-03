@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { type Project, project } from "../../logic/project.ts";
 import Modal from "../Modal/Modal.tsx";
 import Button from "../Button/Button.tsx";
+import CreateProjectForm from "./CreateProjectForm.tsx";
 
 interface HeaderProps {
   user: User;
@@ -19,8 +20,13 @@ export function Search({ textPlaceholder }: { textPlaceholder: string }) {
   );
 }
 
-function AddProjectList(props: { onClose: () => void }) {
+function AddProjectList(props: {
+  canCreate: boolean;
+  onClose: () => void;
+  onCreated: (project: Project) => void;
+}) {
   const [projects, setProjects] = useState<Project[]>([]);
+  const [isCreating, setIsCreating] = useState(false);
 
   useEffect(() => {
     const getAllProjects = async () => {
@@ -37,6 +43,17 @@ function AddProjectList(props: { onClose: () => void }) {
 
     getAllProjects();
   }, []);
+
+  if (isCreating) {
+    return (
+      <Modal title="Создать проект" onClose={props.onClose}>
+        <CreateProjectForm
+          onBack={() => setIsCreating(false)}
+          onCreated={props.onCreated}
+        />
+      </Modal>
+    );
+  }
 
   return (
     <Modal onClose={props.onClose}>
@@ -61,6 +78,9 @@ function AddProjectList(props: { onClose: () => void }) {
         </div>
       ))}
       <div className={styles.buttons}>
+        {props.canCreate && (
+          <Button onClick={() => setIsCreating(true)}>Создать проект</Button>
+        )}
         <div>
           <Button variant="primary">Добавить</Button>
           <Button variant="secondary">Отменить</Button>
@@ -150,7 +170,12 @@ export default function Header({ user }: HeaderProps) {
       </div>
       {isModalOpen && (
         <AddProjectList
+          canCreate={user.Role === "Tester"}
           onClose={() => setIsModalOpen(false)}
+          onCreated={(createdProject) => {
+            setProjects((current) => [...current, createdProject]);
+            setIsModalOpen(false);
+          }}
         />
       )}
     </div>

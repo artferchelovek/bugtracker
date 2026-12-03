@@ -216,3 +216,125 @@
         margin-left: auto;
     }
 }
+
+.createProjectForm {
+    display: grid;
+    gap: 16px;
+    font: var(--md-sys-typescale-body-medium);
+
+    label {
+        display: grid;
+        gap: 6px;
+    }
+
+    input:not([type="checkbox"]),
+    summary {
+        outline: none;
+        box-sizing: border-box;
+        width: 100%;
+        padding: 8px 12px;
+        border: 2px solid var(--md-sys-color-outline-variant);
+        border-radius: 5px;
+        background: var(--md-sys-color-secondary-container);
+        color: var(--md-sys-color-on-secondary-container);
+        font: inherit;
+    }
+
+    button:disabled {
+        cursor: default;
+        opacity: 0.6;
+    }
+}
+
+.developerSelect {
+    position: relative;
+
+    summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        list-style: none;
+        cursor: pointer;
+    }
+
+    summary::-webkit-details-marker {
+        display: none;
+    }
+
+    summary:focus-visible {
+        outline: 2px solid var(--md-sys-color-primary);
+        outline-offset: 2px;
+    }
+}
+
+.developerSummaryEnd {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font: var(--md-sys-typescale-body-small);
+}
+
+.developerSelect[open] .developerSummaryEnd > span:last-child {
+    transform: rotate(180deg);
+}
+
+.developerOptions {
+    position: absolute;
+    inset-inline: 0;
+    bottom: calc(100% + 4px);
+    z-index: 1;
+    display: grid;
+    gap: 4px;
+    max-height: min(260px, 45dvh);
+    overflow-y: auto;
+    padding: 8px;
+    border: 2px solid var(--md-sys-color-outline-variant);
+    border-radius: 5px;
+    background: var(--md-sys-color-on-primary);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
+
+    input[type="search"]:focus-visible {
+        outline: 2px solid var(--md-sys-color-primary);
+        outline-offset: -2px;
+    }
+
+    label {
+        display: flex;
+        align-items: center;
+        padding: 4px 8px;
+        border-radius: 5px;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+    }
+
+    label:hover,
+    label:focus-within {
+        background: var(--md-sys-color-secondary-container);
+    }
+
+    input[type="checkbox"] {
+        flex-shrink: 0;
+        accent-color: var(--md-sys-color-primary);
+    }
+}
+
+.developerPagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font: var(--md-sys-typescale-body-small);
+}
+
+.formActions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.formError {
+    color: var(--md-sys-color-error);
+}
