@@ -1,0 +1,15 @@
+.labelContainer {
+    cursor: pointer ;
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    font: var(--md-sys-typescale-body-small);
+    padding: 5px 10px;
+    width: fit-content;
+    height: fit-content;
+    border-radius: 5px;
+
+    &.active {
+        background: var(--md-sys-color-primary);
+        color: var(--md-sys-color-on-primary);
+    }
+}

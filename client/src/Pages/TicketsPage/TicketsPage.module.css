@@ -1,10 +1,40 @@
 .ticketContainer {
     display: flex;
+    flex-direction: column;
     height: 100vh;
 }
 
-.content {
-    background: #000;
+.container {
+    display: flex;
     flex: 1;
-    color: white;
+}
+
+.content {
+    flex: 1;
+
+    .testerDesktop {
+        margin: 5px;
+        padding: 10px;
+        border-radius: 5px;
+        display: flex;
+        flex-direction: column;
+        background: var(--md-sys-color-on-primary);
+
+        .header {
+            padding: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+
+            .title {
+                font: var(--md-sys-typescale-headline-small);
+                font-weight: bold;
+            }
+
+            .labels {
+                display: flex;
+                gap: 10px;
+            }
+        }
+    }
 }

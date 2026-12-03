@@ -1,0 +1,125 @@
+import { api } from "./api.ts";
+import type { User } from "./auth.ts";
+
+interface ProjectBase {
+  id: string;
+  name: string;
+  contact_email: string | null;
+  tech_stack: string | null;
+  owner_id: string;
+  owner_name: string;
+  is_in_my_list: boolean;
+  open_tickets_count: number;
+}
+
+export interface Project extends ProjectBase {
+  components_count: number;
+  releases_count: number;
+  environments_count: number;
+}
+
+interface NamedProjectItem {
+  id: string;
+  name: string;
+}
+
+interface ProjectRelease {
+  id: string;
+  version_tag: string;
+  is_released: boolean;
+}
+
+interface ProjectDetailsDeveloper extends Omit<User, "role"> {
+  role: string;
+  active_tickets_count: number | string | null;
+}
+
+export interface ProjectDetails extends ProjectBase {
+  components: NamedProjectItem[];
+  releases: ProjectRelease[];
+  environments: NamedProjectItem[];
+  developers: ProjectDetailsDeveloper[];
+}
+
+export type ProjectDeveloper = Pick<User, "id" | "full_name">;
+
+export const project = {
+  create: async (data: {
+    Name: string;
+    ContactEmail: string | null;
+    TechStack: string | null;
+    DeveloperIds?: string[];
+  }) => {
+    const response = await api.post<Project>("/software", data);
+    return response.data;
+  },
+
+  getDevelopers: async (signal?: AbortSignal) => {
+    const response = await api.get<ProjectDeveloper[]>("/software/developers", {
+      signal,
+    });
+    return response.data;
+  },
+
+  updateDevelopers: async (id: string, developerIds: string[]) => {
+    const response = await api.put<ProjectDetailsDeveloper[]>(
+      `/software/${id}/developers`,
+      { developer_ids: developerIds },
+    );
+    return response.data;
+  },
+
+  addComponent: async (id: string, name: string) => {
+    const response = await api.post<NamedProjectItem>(
+      `/software/${id}/components`,
+      { name },
+    );
+    return response.data;
+  },
+
+  addEnvironment: async (id: string, name: string) => {
+    const response = await api.post<NamedProjectItem>(
+      `/software/${id}/environments`,
+      { name },
+    );
+    return response.data;
+  },
+
+  addRelease: async (id: string, versionTag: string) => {
+    const response = await api.post<ProjectRelease>(
+      `/software/${id}/releases`,
+      { version_tag: versionTag },
+    );
+    return response.data;
+  },
+
+  getMyProjects: async () => {
+    return await api
+      .get<Project[]>("/software", {
+        params: {
+          myOnly: true,
+        },
+      })
+      .then((res) => {
+        return res.data;
+      });
+  },
+
+  getAllProjects: async () => {
+    return await api
+      .get<Project[]>("/software", {
+        params: {
+          myOnly: false,
+        },
+      })
+      .then((res) => {
+        return res.data;
+      });
+  },
+
+  getProjectById: async (id: string) => {
+    return await api
+      .get<ProjectDetails>(`/software/${id}`)
+      .then((res) => res.data);
+  },
+};

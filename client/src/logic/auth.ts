@@ -1,26 +1,29 @@
 import { api } from "./api.ts";
 
 export interface User {
-  Id: string;
-  Login: string;
-  FullName: string;
-  Email: string;
-  Position: string;
-  Role: string;
-  IsActive: boolean;
-  RegisteredByLogin: string | null;
+  id: string;
+  login: string;
+  full_name: string;
+  email: string;
+  position: string;
+  role: "Tester" | "Admin" | "Developer";
+  is_active: boolean;
+  registered_by_login: string | null;
 }
 
 export function isAdmin(user: User | null | undefined) {
-  return typeof user?.Role === "string" && user.Role.toLowerCase() === "admin";
+  return typeof user?.role === "string" && user.role.toLowerCase() === "admin";
 }
 
 let pendingMe: { token: string | null; promise: Promise<User> } | null = null;
 
 export const auth = {
   login: async (login: string, password: string) => {
-    const response = await api.post("/auth/login", { login, password });
-    localStorage.setItem("accessToken", response.data.Token);
+    const response = await api.post<{ token: string }>("/auth/login", {
+      login,
+      password,
+    });
+    localStorage.setItem("accessToken", response.data.token);
   },
   me: () => {
     const token = localStorage.getItem("accessToken");
@@ -30,16 +33,14 @@ export const auth = {
     }
 
     const promise = api
-      .get<User & { Role?: string }>("/auth/me")
+      .get<User>("/auth/me")
       .then((response) => {
         const user = response.data;
-        const role = user.Role ?? user.Role;
-
-        if (typeof role !== "string") {
+        if (typeof user.role !== "string") {
           throw new Error("Ответ /auth/me не содержит роль пользователя");
         }
 
-        return { ...user, Role: role };
+        return user;
       });
     pendingMe = { token, promise };
     void promise.then(
