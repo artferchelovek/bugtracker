@@ -15,7 +15,7 @@ export default function TicketsPage() {
     <div className={styles.ticketContainer}>
       <Header user={user} />
       <div className={styles.container}>
-        <SideMenu type={user.Role} />
+        <SideMenu type={user.role} />
         <div className={styles.content}>
           <div className={styles.testerDesktop}>
             <div className={styles.header}>

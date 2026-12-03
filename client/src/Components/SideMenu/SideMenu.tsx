@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router";
 import type { User } from "../../logic/auth.ts";
 
 interface SideMenuProps {
-  type?: User["Role"];
+  type?: User["role"];
 }
 
 export default function SideMenu({ type = "Developer" }: SideMenuProps) {

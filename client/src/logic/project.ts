@@ -2,33 +2,36 @@ import { api } from "./api.ts";
 import type { User } from "./auth.ts";
 
 export interface Project {
-  Id: string;
-  Name: string;
-  ContactEmail: string | null;
-  TechStack: string | null;
-  OwnerId: string;
-  OwnerName: string;
-  IsInMyList: boolean;
-  ComponentsCount: number;
-  ReleasesCount: number;
-  EnvironmentsCount: number;
-  OpenTicketsCount: number;
+  id: string;
+  name: string;
+  contact_email: string | null;
+  tech_stack: string | null;
+  owner_id: string;
+  owner_name: string;
+  is_in_my_list: boolean;
+  components_count: number;
+  releases_count: number;
+  environments_count: number;
+  open_tickets_count: number;
 }
 
-export type ProjectDeveloper = Pick<User, "Id" | "FullName">;
+export type ProjectDeveloper = Pick<User, "id" | "full_name">;
 
 export const project = {
   create: async (
-    data: Pick<Project, "Name" | "ContactEmail" | "TechStack"> & {
+    data: {
+      Name: string;
+      ContactEmail: string | null;
+      TechStack: string | null;
       DeveloperIds?: string[];
     },
   ) => {
-    const response = await api.post<Project>("/Software", data);
+    const response = await api.post<Project>("/software", data);
     return response.data;
   },
 
   getDevelopers: async (signal?: AbortSignal) => {
-    const response = await api.get<ProjectDeveloper[]>("/Software/developers", {
+    const response = await api.get<ProjectDeveloper[]>("/software/developers", {
       signal,
     });
     return response.data;
@@ -36,7 +39,7 @@ export const project = {
 
   getMyProjects: async () => {
     return await api
-      .get<Project[]>("/Software", {
+      .get<Project[]>("/software", {
         params: {
           myOnly: true,
         },
@@ -48,7 +51,7 @@ export const project = {
 
   getAllProjects: async () => {
     return await api
-      .get<Project[]>("/Software", {
+      .get<Project[]>("/software", {
         params: {
           myOnly: false,
         },

@@ -16,7 +16,7 @@ export default function MainPage() {
     <div className={styles.mainContainer}>
       <Header user={user} />
       <div className={styles.container}>
-        <SideMenu type={user.Role} />
+        <SideMenu type={user.role} />
       </div>
     </div>
   );

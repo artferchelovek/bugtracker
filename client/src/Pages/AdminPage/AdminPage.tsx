@@ -62,11 +62,11 @@ export default function AdminPage() {
       <div className={styles.usersList}>
         <p>Пользователи</p>
         {users.map((user) => (
-          <div key={user.Id} className={styles.user}>
+          <div key={user.id} className={styles.user}>
             <p>
-              {user.FullName} {user.Role}
+              {user.full_name} {user.role}
             </p>
-            <p>{user.Login}</p>
+            <p>{user.login}</p>
           </div>
         ))}
       </div>

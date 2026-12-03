@@ -29,7 +29,7 @@ export default function CreateProjectForm({
 
   const search = developerSearch.trim().toLocaleLowerCase();
   const filteredDevelopers = developers?.filter((developer) =>
-    developer.FullName.toLocaleLowerCase().includes(search),
+    developer.full_name.toLocaleLowerCase().includes(search),
   ) ?? [];
   const pageCount = Math.ceil(filteredDevelopers.length / DEVELOPERS_PER_PAGE);
   const firstDeveloper = developerPage * DEVELOPERS_PER_PAGE;
@@ -71,8 +71,8 @@ export default function CreateProjectForm({
       });
       onCreated(createdProject);
     } catch (e) {
-      const message = isAxiosError<{ Message?: string }>(e)
-        ? e.response?.data?.Message
+      const message = isAxiosError<{ message?: string }>(e)
+        ? e.response?.data?.message
         : undefined;
       setError(message || "Не удалось создать проект. Попробуй ещё раз.");
     } finally {
@@ -131,20 +131,20 @@ export default function CreateProjectForm({
             <p role="status">Никого не нашли.</p>
           )}
           {visibleDevelopers.map((developer) => (
-            <label key={developer.Id}>
+            <label key={developer.id}>
               <input
                 type="checkbox"
-                checked={selectedDeveloperIds.includes(developer.Id)}
+                checked={selectedDeveloperIds.includes(developer.id)}
                 onChange={(event) => {
                   const checked = event.target.checked;
                   setSelectedDeveloperIds((ids) =>
                     checked
-                      ? [...ids, developer.Id]
-                      : ids.filter((id) => id !== developer.Id),
+                      ? [...ids, developer.id]
+                      : ids.filter((id) => id !== developer.id),
                   );
                 }}
               />
-              {developer.FullName}
+              {developer.full_name}
             </label>
           ))}
           {pageCount > 1 && (

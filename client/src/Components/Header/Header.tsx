@@ -33,7 +33,7 @@ function AddProjectList(props: {
       try {
         const res = await project.getAllProjects();
         const sortedProjects = [...res].sort(
-          (a, b) => Number(b.IsInMyList) - Number(a.IsInMyList),
+          (a, b) => Number(b.is_in_my_list) - Number(a.is_in_my_list),
         );
         setProjects(sortedProjects);
       } catch (e) {
@@ -60,21 +60,21 @@ function AddProjectList(props: {
       <Search textPlaceholder="поиск проекта" />
       {projects.map((project) => (
         <div
-          className={`${styles.project} ${project.IsInMyList ? styles.selected : ""}`}
-          key={project.Id}
+          className={`${styles.project} ${project.is_in_my_list ? styles.selected : ""}`}
+          key={project.id}
         >
           <div className={styles.left}>
             <span className={`material-symbols-outlined ${styles.logo}`}>
               folder
             </span>
             <p>
-              <span>{project.Name}</span>
-              <span>Стек: {project.TechStack}</span>
-              <span>Почта: {project.ContactEmail}</span>
+              <span>{project.name}</span>
+              <span>Стек: {project.tech_stack}</span>
+              <span>Почта: {project.contact_email}</span>
             </p>
           </div>
 
-          <p className={styles.ownerName}>{project.OwnerName}</p>
+          <p className={styles.ownerName}>{project.owner_name}</p>
         </div>
       ))}
       <div className={styles.buttons}>
@@ -103,7 +103,7 @@ export default function Header({ user }: HeaderProps) {
         const projectsRes = await project.getMyProjects();
         setProjects(projectsRes);
         const selProj = projectsRes.find((item) => {
-          return item.Id === selectedProjectId;
+          return item.id === selectedProjectId;
         });
 
         if (selProj) {
@@ -126,17 +126,17 @@ export default function Header({ user }: HeaderProps) {
 
         <details className={styles.projectSelect}>
           <summary className={styles.projectList}>
-            {selectedProject?.Name || "Не выбран"}
+            {selectedProject?.name || "Не выбран"}
             <span className="material-symbols-outlined">expand_more</span>
           </summary>
           <div className={styles.projectOptions}>
             {projects.map((item) => (
               <button
-                key={item.Id}
+                key={item.id}
                 className={styles.projectOption}
                 type="button"
                 onClick={(event) => {
-                  localStorage.setItem("selectedProject", item.Id);
+                  localStorage.setItem("selectedProject", item.id);
                   event.currentTarget
                     .closest("details")
                     ?.removeAttribute("open");
@@ -144,7 +144,7 @@ export default function Header({ user }: HeaderProps) {
                 }}
               >
                 <span className="material-symbols-outlined">folder</span>
-                {item.Name}
+                {item.name}
               </button>
             ))}
             <button
@@ -164,13 +164,13 @@ export default function Header({ user }: HeaderProps) {
       <div className={styles.profile}>
         <span className="material-symbols-outlined">account_circle</span>
         <div className={styles.profileInfo}>
-          <p className={styles.name}>{user.FullName}</p>
-          <p className={styles.role}>{user.Role}</p>
+          <p className={styles.name}>{user.full_name}</p>
+          <p className={styles.role}>{user.role}</p>
         </div>
       </div>
       {isModalOpen && (
         <AddProjectList
-          canCreate={user.Role === "Tester"}
+          canCreate={user.role === "Tester"}
           onClose={() => setIsModalOpen(false)}
           onCreated={(createdProject) => {
             setProjects((current) => [...current, createdProject]);
