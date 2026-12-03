@@ -3,6 +3,7 @@ using server.Data;
 using server.DTOs;
 using server.Models;
 using server.Models.Enums;
+using Environment = server.Models.Environment;
 
 namespace server.Repositories
 {
@@ -121,6 +122,21 @@ namespace server.Repositories
         public void Add(Software software)
         {
             _context.Softwares.Add(software);
+        }
+
+        public void AddComponent(Component component)
+        {
+            _context.Components.Add(component);
+        }
+
+        public void AddRelease(Release release)
+        {
+            _context.Releases.Add(release);
+        }
+
+        public void AddEnvironment(Environment environment)
+        {
+            _context.Environments.Add(environment);
         }
 
         public async Task SaveChangesAsync()

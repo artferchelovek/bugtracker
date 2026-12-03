@@ -1,5 +1,6 @@
 using server.DTOs;
 using server.Models;
+using Environment = server.Models.Environment;
 
 namespace server.Repositories
 {
@@ -15,6 +16,9 @@ namespace server.Repositories
         Task<TeamMember?> GetTeamMemberByIdAsync(Guid userId);
         Task<List<Developer>> GetDevelopersByIdsAsync(IEnumerable<Guid> ids);
         void Add(Software software);
+        void AddComponent(Component component);
+        void AddRelease(Release release);
+        void AddEnvironment(Environment environment);
         Task SaveChangesAsync();
     }
 }

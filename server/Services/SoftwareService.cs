@@ -239,7 +239,7 @@ namespace server.Services
                 Name = name
             };
 
-            software.Components.Add(component);
+            _repository.AddComponent(component);
             await _repository.SaveChangesAsync();
 
             return new ComponentDto { Id = component.Id, Name = component.Name };
@@ -273,7 +273,7 @@ namespace server.Services
                 IsReleased = false
             };
 
-            software.Releases.Add(release);
+            _repository.AddRelease(release);
             await _repository.SaveChangesAsync();
 
             return new ReleaseDto { Id = release.Id, VersionTag = release.VersionTag, IsReleased = release.IsReleased };
@@ -306,7 +306,7 @@ namespace server.Services
                 Name = name
             };
 
-            software.Environments.Add(environment);
+            _repository.AddEnvironment(environment);
             await _repository.SaveChangesAsync();
 
             return new EnvironmentDto { Id = environment.Id, Name = environment.Name };
