@@ -1,10 +1,13 @@
 import styles from "./TesterPage.module.css";
 import { useEffect, useState } from "react";
 import { project, type ProjectDetails } from "../../../logic/project.ts";
+import { useAuth } from "../../../logic/authContext.ts";
 import ProjectCards from "./ProjectCards.tsx";
+import ProjectItemsSection from "./ProjectItemsSection.tsx";
 import AddDevelopersModal from "./AddDevelopersModal.tsx";
 
 export default function TesterPage() {
+  const { user } = useAuth();
   const [selectedProject, setSelectedProject] = useState<ProjectDetails | null>(
     null,
   );
@@ -34,6 +37,7 @@ export default function TesterPage() {
   }
 
   const projectId = selectedProject.id;
+  const canEdit = user?.id === selectedProject.owner_id;
 
   return (
     <div className={styles.testerContainer}>
@@ -51,6 +55,82 @@ export default function TesterPage() {
         }))}
         addLabel="Добавить разработчика"
         onAdd={() => setIsAddDevelopersOpen(true)}
+      />
+      <ProjectItemsSection
+        title="Компоненты"
+        icon="widgets"
+        items={selectedProject.components.map(({ id, name }) => ({
+          id,
+          label: name,
+        }))}
+        addLabel="Добавить компонент"
+        fieldLabel="Название компонента"
+        saveItem={
+          canEdit
+            ? async (name) => {
+                const component = await project.addComponent(projectId, name);
+                setSelectedProject((current) =>
+                  current?.id === projectId
+                    ? {
+                        ...current,
+                        components: [...current.components, component],
+                      }
+                    : current,
+                );
+              }
+            : undefined
+        }
+      />
+      <ProjectItemsSection
+        title="Окружения"
+        icon="dns"
+        items={selectedProject.environments.map(({ id, name }) => ({
+          id,
+          label: name,
+        }))}
+        addLabel="Добавить окружение"
+        fieldLabel="Название окружения"
+        saveItem={
+          canEdit
+            ? async (name) => {
+                const environment = await project.addEnvironment(
+                  projectId,
+                  name,
+                );
+                setSelectedProject((current) =>
+                  current?.id === projectId
+                    ? {
+                        ...current,
+                        environments: [...current.environments, environment],
+                      }
+                    : current,
+                );
+              }
+            : undefined
+        }
+      />
+      <ProjectItemsSection
+        title="Релизы"
+        icon="rocket_launch"
+        items={selectedProject.releases.map((release) => ({
+          id: release.id,
+          label: release.version_tag,
+          description: release.is_released ? "Выпущен" : "Не выпущен",
+        }))}
+        addLabel="Добавить релиз"
+        fieldLabel="Тег версии"
+        saveItem={
+          canEdit
+            ? async (versionTag) => {
+                const release = await project.addRelease(projectId, versionTag);
+                setSelectedProject((current) =>
+                  current?.id === projectId
+                    ? { ...current, releases: [...current.releases, release] }
+                    : current,
+                );
+              }
+            : undefined
+        }
       />
       {isAddDevelopersOpen && (
         <AddDevelopersModal

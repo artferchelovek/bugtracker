@@ -69,6 +69,30 @@ export const project = {
     return response.data;
   },
 
+  addComponent: async (id: string, name: string) => {
+    const response = await api.post<NamedProjectItem>(
+      `/software/${id}/components`,
+      { name },
+    );
+    return response.data;
+  },
+
+  addEnvironment: async (id: string, name: string) => {
+    const response = await api.post<NamedProjectItem>(
+      `/software/${id}/environments`,
+      { name },
+    );
+    return response.data;
+  },
+
+  addRelease: async (id: string, versionTag: string) => {
+    const response = await api.post<ProjectRelease>(
+      `/software/${id}/releases`,
+      { version_tag: versionTag },
+    );
+    return response.data;
+  },
+
   getMyProjects: async () => {
     return await api
       .get<Project[]>("/software", {

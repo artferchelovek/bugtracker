@@ -156,8 +156,14 @@
 
 .developerSearch,
 .developerChoices,
-.developerActions {
+.developerActions,
+.projectItemForm {
     font: var(--md-sys-typescale-body-medium);
+}
+
+.projectItemForm {
+    display: grid;
+    gap: 12px;
 }
 
 .developerSearch {
