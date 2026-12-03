@@ -3,6 +3,7 @@ import Header from "../../Components/Header/Header.tsx";
 import { useAuth } from "../../logic/authContext.ts";
 import { Navigate } from "react-router";
 import SideMenu from "../../Components/SideMenu/SideMenu.tsx";
+import TesterPage from "./TesterPage/TesterPage.tsx";
 
 export default function MainPage() {
   const { user } = useAuth();
@@ -17,6 +18,7 @@ export default function MainPage() {
       <Header user={user} />
       <div className={styles.container}>
         <SideMenu type={user.role} />
+        {user.role === "Tester" ? <TesterPage /> : null}
       </div>
     </div>
   );

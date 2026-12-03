@@ -1,13 +1,20 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  type ReactNode,
+  type SyntheticEvent,
+} from "react";
 import styles from "./Modal.module.css";
 
 interface ModalProps {
   children?: ReactNode;
   title?: string;
   onClose?: () => void;
+  onCancel?: (event: SyntheticEvent<HTMLDialogElement>) => void;
 }
 
-export default function Modal({ children, title, onClose }: ModalProps) {
+export default function Modal({ children, title, onClose, onCancel }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -22,6 +29,7 @@ export default function Modal({ children, title, onClose }: ModalProps) {
       className={styles.modal}
       aria-labelledby={title ? titleId : undefined}
       onClose={onClose}
+      onCancel={onCancel}
     >
       {title && (
         <h2 id={titleId} className={styles.title}>
