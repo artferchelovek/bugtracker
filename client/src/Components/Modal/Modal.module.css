@@ -1,0 +1,24 @@
+.modal {
+    box-sizing: border-box;
+    width: 75vw;
+    margin: auto;
+    padding: 20px;
+    border: none;
+    border-radius: 5px;
+    background: var(--md-sys-color-on-primary);
+    color: var(--md-sys-color-on-surface);
+}
+
+.modal[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.modal::backdrop {
+    background: rgb(0 0 0 / 20%);
+}
+
+.title {
+    font: var(--md-sys-typescale-headline-medium);
+}
