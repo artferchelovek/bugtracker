@@ -1,7 +1,7 @@
 import styles from "./Header.module.css";
 import type { User } from "../../logic/auth.ts";
 import { useNavigate } from "react-router";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { type Project, project } from "../../logic/project.ts";
 import Modal from "../Modal/Modal.tsx";
 import Button from "../Button/Button.tsx";
@@ -11,9 +11,19 @@ interface HeaderProps {
   user: User;
 }
 
-export function Search({ textPlaceholder }: { textPlaceholder: string }) {
+interface SearchProps {
+  textPlaceholder: string;
+  className?: string;
+  style?: CSSProperties;
+}
+
+export function Search({ textPlaceholder, className, style }: SearchProps) {
+  const searchClassName = className
+    ? `${styles.search} ${className}`
+    : styles.search;
+
   return (
-    <div className={styles.search}>
+    <div className={searchClassName} style={style}>
       <span className="material-symbols-outlined">search</span>
       <input type="text" placeholder={textPlaceholder} />
     </div>

@@ -4,6 +4,52 @@ import type { ProjectDetails } from "./project.ts";
 export type TicketPriority =
   "P0_BLOCKER" | "P1_CRITICAL" | "P2_HIGH" | "P3_MEDIUM" | "P4_LOW";
 
+export type TicketStatus =
+  | "OPEN"
+  | "IN_PROGRESS"
+  | "READY_FOR_TEST"
+  | "REJECTED"
+  | "REOPENED"
+  | "CLOSED"
+  | "DRAFT";
+
+export type TicketRejectionReason =
+  | "NOT_A_BUG"
+  | "CANNOT_REPRODUCE"
+  | "DUPLICATE"
+  | "OUT_OF_SCOPE";
+
+export interface TicketListItem {
+  id: string;
+  title: string;
+  steps_to_reproduce: string;
+  status: TicketStatus;
+  priority: TicketPriority;
+  deadline: string | null;
+  rejection_reason: TicketRejectionReason | null;
+  status_reason_text: string | null;
+  software_id: string;
+  component_id: string;
+  component_name: string;
+  environment_id: string;
+  environment_name: string;
+  found_in_release_id: string;
+  found_in_release_tag: string;
+  fixed_in_release_id: string | null;
+  fixed_in_release_tag: string | null;
+  reporter_id: string;
+  reporter_name: string;
+  assignee_id: string | null;
+  assignee_name: string | null;
+  latest_fix_url: string | null;
+  latest_verified_env_name: string | null;
+  created_at: string;
+  updated_at: string;
+  fixes_count: number;
+  comments_count: number;
+  attachments_count: number;
+}
+
 export interface TicketInput {
   title: string;
   description: string | null;
@@ -47,5 +93,11 @@ export const ticket = {
   },
   async publish(projectId: string, ticketId: string) {
     await api.post(`/software/${projectId}/tickets/${ticketId}/publish`);
+  },
+  async getAll(projectId: string) {
+    const response = await api.get<TicketListItem[]>(
+      `/software/${projectId}/tickets`,
+    );
+    return response.data;
   },
 };
