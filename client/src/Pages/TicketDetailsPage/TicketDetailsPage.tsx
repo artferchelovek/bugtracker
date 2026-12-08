@@ -16,6 +16,7 @@ import shell from "../CreateTicketPage/CreateTicketPage.module.css";
 import { ticketDetailsError } from "./ticketDetailsError.ts";
 import TicketEditor from "./TicketEditor.tsx";
 import TicketEvidence from "./TicketEvidence.tsx";
+import TicketDiscussion from "./TicketDiscussion.tsx";
 import styles from "./TicketDetailsPage.module.css";
 
 const dateTime = new Intl.DateTimeFormat("ru", {
@@ -171,7 +172,11 @@ function TicketContent({
     setPublishing(true);
     setPublishError("");
     try {
-      setDetails(await ticket.publish(projectId, ticketId));
+      const published = await ticket.publish(projectId, ticketId);
+      setDetails((current) => ({
+        ...published,
+        comments: current?.comments ?? published.comments,
+      }));
     } catch (error) {
       setPublishError(
         ticketDetailsError(error, "Не удалось опубликовать тикет."),
@@ -249,7 +254,10 @@ function TicketContent({
               details={details}
               onCancel={() => setEditing(false)}
               onSaved={(updated) => {
-                setDetails(updated);
+                setDetails((current) => ({
+                  ...updated,
+                  comments: current?.comments ?? updated.comments,
+                }));
                 setEditing(false);
               }}
             />
@@ -266,28 +274,43 @@ function TicketContent({
                 <a href="#ticket-history">История изменений</a>
               </nav>
               <div className={styles.columns}>
-                <article className={`${styles.card} ${styles.details}`}>
-                  <section id="ticket-description" className={styles.section}>
-                    <h2>Описание проблемы</h2>
-                    <p className={styles.readout}>
-                      {details.description || "Описание не заполнено."}
-                    </p>
-                  </section>
-                  <section className={styles.section}>
-                    <h2>Шаги воспроизведения</h2>
-                    {steps.length ? (
-                      <ol className={`${styles.readout} ${styles.steps}`}>
-                        {steps.map((step, index) => (
-                          <li key={index}>{step}</li>
-                        ))}
-                      </ol>
-                    ) : (
-                      <p className={styles.readout}>Шаги не заполнены.</p>
-                    )}
-                  </section>
-                  <TicketEvidence details={details} />
-                  <TicketHistory details={details} />
-                </article>
+                <div className={styles.detailsStack}>
+                  <article className={`${styles.card} ${styles.details}`}>
+                    <section id="ticket-description" className={styles.section}>
+                      <h2>Описание проблемы</h2>
+                      <p className={styles.readout}>
+                        {details.description || "Описание не заполнено."}
+                      </p>
+                    </section>
+                    <section className={styles.section}>
+                      <h2>Шаги воспроизведения</h2>
+                      {steps.length ? (
+                        <ol className={`${styles.readout} ${styles.steps}`}>
+                          {steps.map((step, index) => (
+                            <li key={index}>{step}</li>
+                          ))}
+                        </ol>
+                      ) : (
+                        <p className={styles.readout}>Шаги не заполнены.</p>
+                      )}
+                    </section>
+                    <TicketEvidence details={details} />
+                    <TicketHistory details={details} />
+                  </article>
+                  <TicketDiscussion
+                    details={details}
+                    user={user}
+                    onCommentsChange={(update) => {
+                      setDetails(
+                        (current) =>
+                          current && {
+                            ...current,
+                            comments: update(current.comments),
+                          },
+                      );
+                    }}
+                  />
+                </div>
                 <aside
                   className={`${styles.card} ${styles.metadataCard}`}
                   aria-labelledby="ticket-meta-title"

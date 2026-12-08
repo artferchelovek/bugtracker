@@ -1,5 +1,6 @@
 import { api } from "./api.ts";
 import type { ProjectDetails } from "./project.ts";
+import type { TicketComment } from "./ticketComments.ts";
 
 export type TicketPriority =
   "P0_BLOCKER" | "P1_CRITICAL" | "P2_HIGH" | "P3_MEDIUM" | "P4_LOW";
@@ -87,6 +88,7 @@ export interface TicketDetails extends Omit<
   }[];
   history: TicketHistoryEntry[];
   attachments: TicketAttachment[];
+  comments: TicketComment[];
 }
 
 export interface TicketInput {
