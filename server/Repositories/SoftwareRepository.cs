@@ -26,6 +26,26 @@ namespace server.Repositories
             return await _context.Softwares.FirstOrDefaultAsync(s => s.Id == id);
         }
 
+        public async Task<bool> DeleteAsync(Guid id)
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            var softwareIds = await _context.Database.SqlQuery<Guid>(
+                $"""SELECT "Id" FROM "Softwares" WHERE "Id" = {id} FOR UPDATE""").ToListAsync();
+            if (softwareIds.Count == 0)
+            {
+                return false;
+            }
+
+            var tickets = _context.Tickets.Where(t => t.SoftwareId == id);
+            await tickets.Where(t => t.DuplicateOfId != null)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.DuplicateOfId, (Guid?)null));
+            await tickets.ExecuteDeleteAsync();
+
+            await _context.Softwares.Where(s => s.Id == id).ExecuteDeleteAsync();
+            await transaction.CommitAsync();
+            return true;
+        }
+
         public async Task<Software?> GetByIdWithDetailsAsync(Guid id)
         {
             return await _context.Softwares
@@ -79,9 +99,9 @@ namespace server.Repositories
                 .ToListAsync();
         }
 
-        public async Task<List<Developer>> GetActiveDevelopersAsync()
+        public async Task<List<User>> GetActiveDevelopersAsync()
         {
-            return await _context.Developers
+            return await _context.Users.Where(u => u.Role == UserRole.Developer)
                 .AsNoTracking()
                 .Where(d => d.IsActive)
                 .OrderBy(d => d.FullName)
@@ -105,16 +125,16 @@ namespace server.Repositories
                 .ToDictionaryAsync(x => x.DeveloperId, x => x.Count);
         }
 
-        public async Task<TeamMember?> GetTeamMemberByIdAsync(Guid userId)
+        public async Task<User?> GetUserByIdAsync(Guid userId)
         {
-            return await _context.TeamMembers
+            return await _context.Users
                 .Include(m => m.ParticipatingSoftwares)
                 .FirstOrDefaultAsync(m => m.Id == userId);
         }
 
-        public async Task<List<Developer>> GetDevelopersByIdsAsync(IEnumerable<Guid> ids)
+        public async Task<List<User>> GetDevelopersByIdsAsync(IEnumerable<Guid> ids)
         {
-            return await _context.Developers
+            return await _context.Users.Where(u => u.Role == UserRole.Developer)
                 .Where(d => ids.Contains(d.Id) && d.IsActive)
                 .ToListAsync();
         }

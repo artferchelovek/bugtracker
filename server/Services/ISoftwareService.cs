@@ -5,6 +5,7 @@ namespace server.Services
     public interface ISoftwareService
     {
         Task<SoftwareDto> CreateSoftwareAsync(CreateSoftwareDto dto, Guid currentUserId);
+        Task DeleteSoftwareAsync(Guid softwareId, Guid currentUserId);
         Task<SoftwareDetailsDto?> GetSoftwareByIdAsync(Guid softwareId, Guid currentUserId);
         Task<List<SoftwareDto>> GetSoftwaresAsync(bool myOnly, Guid currentUserId, string? search = null);
         Task<List<UserDto>> GetActiveDevelopersAsync();

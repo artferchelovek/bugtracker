@@ -1,5 +1,8 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using server.DTOs;
 using server.Models;
+using server.Models.Enums;
 using server.Repositories;
 
 namespace server.Services
@@ -18,11 +21,12 @@ namespace server.Services
             var login = dto.Login.Trim();
             var email = dto.Email?.Trim() ?? string.Empty;
 
-            var isTester = string.Equals(dto.Role?.Trim(), "Tester", StringComparison.OrdinalIgnoreCase);
-            var isDeveloper = string.Equals(dto.Role?.Trim(), "Developer", StringComparison.OrdinalIgnoreCase);
-            if (!isTester && !isDeveloper)
+            var roleName = dto.Role.Trim();
+            if (!Enum.TryParse<UserRole>(roleName, true, out var role) ||
+                !string.Equals(roleName, role.ToString(), StringComparison.OrdinalIgnoreCase) ||
+                !Enum.IsDefined(role))
             {
-                throw new InvalidOperationException("Роль должна быть Tester или Developer.");
+                throw new InvalidOperationException("Роль должна быть Tester, Developer или Admin.");
             }
 
             if (await _repository.LoginExistsAsync(login))
@@ -38,67 +42,66 @@ namespace server.Services
             var admin = await _repository.GetAdminByIdAsync(adminId)
                 ?? throw new InvalidOperationException("Администратор не найден.");
 
-            TeamMember member = isTester
-                ? new Tester
-                {
-                    Id = Guid.NewGuid(),
-                    Login = login,
-                    PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
-                    FullName = dto.FullName.Trim(),
-                    Email = email,
-                    Position = dto.Position?.Trim() ?? string.Empty,
-                    IsActive = true,
-                    RegisteredById = admin.Id
-                }
-                : new Developer
-                {
-                    Id = Guid.NewGuid(),
-                    Login = login,
-                    PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
-                    FullName = dto.FullName.Trim(),
-                    Email = email,
-                    Position = dto.Position?.Trim() ?? string.Empty,
-                    IsActive = true,
-                    RegisteredById = admin.Id
-                };
+            var member = new User
+            {
+                Login = login,
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
+                FullName = dto.FullName.Trim(),
+                Email = email,
+                Position = dto.Position?.Trim() ?? string.Empty,
+                Role = role,
+                RegisteredBy = admin
+            };
 
             _repository.AddUser(member);
-            await _repository.SaveChangesAsync();
+            await SaveUserAsync();
 
-            return new UserDto
-            {
-                Id = member.Id,
-                Login = member.Login,
-                FullName = member.FullName,
-                Email = member.Email,
-                Position = member.Position,
-                Role = member is Tester ? "Tester" : "Developer",
-                IsActive = member.IsActive,
-                RegisteredByLogin = admin.Login
-            };
+            return ToDto(member);
         }
 
         public async Task<List<UserDto>> GetUsersAsync()
         {
             var users = await _repository.GetAllUsersAsync();
+            return users.Select(ToDto).ToList();
+        }
 
-            return users.Select(u => new UserDto
+        public async Task<UserDto?> UpdateUserAsync(Guid id, UpdateUserDto dto, Guid adminId)
+        {
+            if (await _repository.GetAdminByIdAsync(adminId) == null)
             {
-                Id = u.Id,
-                Login = u.Login,
-                FullName = u.FullName,
-                Email = u.Email,
-                Position = u.Position,
-                Role = u is Tester ? "Tester" : "Developer",
-                IsActive = u.IsActive,
-                RegisteredByLogin = u.RegisteredBy?.Login
-            }).ToList();
+                throw new UnauthorizedAccessException();
+            }
+
+            var user = await _repository.GetUserByIdAsync(id);
+            if (user == null)
+            {
+                return null;
+            }
+
+            var login = dto.Login.Trim();
+            var email = dto.Email?.Trim() ?? string.Empty;
+            if (await _repository.LoginExistsAsync(login, id))
+            {
+                throw new InvalidOperationException("Пользователь с таким логином уже существует.");
+            }
+
+            if (email.Length > 0 && await _repository.EmailExistsAsync(email, id))
+            {
+                throw new InvalidOperationException("Пользователь с таким email уже существует.");
+            }
+
+            user.Login = login;
+            user.FullName = dto.FullName.Trim();
+            user.Email = email;
+            await SaveUserAsync();
+
+            return ToDto(user);
         }
 
         public async Task<bool> DeactivateUserAsync(Guid id)
         {
             var user = await _repository.GetUserByIdAsync(id);
-            if (user == null)
+            if (user == null || user.Role == UserRole.Admin)
             {
                 return false;
             }
@@ -107,6 +110,33 @@ namespace server.Services
             await _repository.SaveChangesAsync();
 
             return true;
+        }
+        private async Task SaveUserAsync()
+        {
+            try
+            {
+                await _repository.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (
+                ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Users_Login" or "IX_Users_Login_Lower" })
+            {
+                throw new InvalidOperationException("Пользователь с таким логином уже существует.", ex);
+            }
+        }
+
+        private static UserDto ToDto(User user)
+        {
+            return new UserDto
+            {
+                Id = user.Id,
+                Login = user.Login,
+                FullName = user.FullName,
+                Email = user.Email,
+                Position = user.Position,
+                Role = user.Role.ToString(),
+                IsActive = user.IsActive,
+                RegisteredByLogin = user.RegisteredBy?.Login
+            };
         }
     }
 }

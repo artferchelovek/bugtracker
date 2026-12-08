@@ -50,6 +50,34 @@ namespace server.Controllers
             }
         }
 
+        [HttpPut("users/{id:guid}")]
+        [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> UpdateUserAsync(Guid id, [FromBody] UpdateUserDto dto)
+        {
+            if (!Guid.TryParse(User.FindFirst("sub")?.Value, out var adminId))
+            {
+                return Unauthorized();
+            }
+
+            try
+            {
+                var user = await _service.UpdateUserAsync(id, dto, adminId);
+                return user == null ? NotFound() : Ok(user);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { Message = ex.Message });
+            }
+        }
+
         [HttpPut("users/{id:guid}/deactivate")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]

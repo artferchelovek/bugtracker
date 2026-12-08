@@ -10,10 +10,7 @@ namespace server.Data
         {
         }
 
-        public DbSet<Administrator> Administrators { get; set; }
-        public DbSet<TeamMember> TeamMembers { get; set; }
-        public DbSet<Tester> Testers { get; set; }
-        public DbSet<Developer> Developers { get; set; }
+        public DbSet<User> Users { get; set; }
         public DbSet<Software> Softwares { get; set; }
         public DbSet<Component> Components { get; set; }
         public DbSet<Environment> Environments { get; set; }
@@ -28,15 +25,7 @@ namespace server.Data
         {
             base.OnModelCreating(modelBuilder);
 
-            modelBuilder.Entity<Administrator>(entity =>
-            {
-                entity.HasKey(a => a.Id);
-                entity.HasIndex(a => a.Login).IsUnique();
-                entity.Property(a => a.Login).HasMaxLength(100).IsRequired();
-                entity.Property(a => a.Email).HasMaxLength(200);
-            });
-
-            modelBuilder.Entity<TeamMember>(entity =>
+            modelBuilder.Entity<User>(entity =>
             {
                 entity.HasKey(m => m.Id);
                 entity.HasIndex(m => m.Login).IsUnique();
@@ -46,9 +35,7 @@ namespace server.Data
                 entity.Property(m => m.Email).HasMaxLength(200);
                 entity.Property(m => m.Position).HasMaxLength(150);
 
-                entity.HasDiscriminator<string>("Role")
-                    .HasValue<Tester>("Tester")
-                    .HasValue<Developer>("Developer");
+                entity.Property(m => m.Role).HasConversion<string>();
 
                 entity.HasOne(m => m.RegisteredBy)
                     .WithMany(a => a.RegisteredUsers)
@@ -69,7 +56,10 @@ namespace server.Data
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasMany(s => s.Members)
-                    .WithMany(m => m.ParticipatingSoftwares);
+                    .WithMany(m => m.ParticipatingSoftwares)
+                    .UsingEntity("SoftwareTeamMember",
+                        right => right.HasOne(typeof(User)).WithMany().HasForeignKey("MembersId"),
+                        left => left.HasOne(typeof(Software)).WithMany().HasForeignKey("ParticipatingSoftwaresId"));
             });
 
             modelBuilder.Entity<Component>(entity =>

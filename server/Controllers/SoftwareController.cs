@@ -83,6 +83,35 @@ namespace server.Controllers
             }
         }
 
+        [HttpDelete("{id:guid}")]
+        [Authorize(Roles = "Tester")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> DeleteSoftwareAsync(Guid id)
+        {
+            var userId = GetCurrentUserId();
+            try
+            {
+                await _service.DeleteSoftwareAsync(id, userId);
+                return NoContent();
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { Message = ex.Message });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { Message = ex.Message });
+            }
+            catch (Npgsql.PostgresException ex) when (ex.SqlState == Npgsql.PostgresErrorCodes.ForeignKeyViolation)
+            {
+                return Conflict(new { Message = "Невозможно удалить программное обеспечение из-за связанных записей." });
+            }
+        }
+
         [HttpPost("{id:guid}/my-list")]
         [Authorize(Roles = "Tester,Developer")]
         [ProducesResponseType(StatusCodes.Status200OK)]

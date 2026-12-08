@@ -8,12 +8,11 @@ namespace server.Repositories
     public interface ITicketRepository
     {
         Task<bool> SoftwareExistsAsync(Guid softwareId);
-        Task<bool> AdministratorExistsAsync(Guid userId);
-        Task<TeamMember?> GetTeamMemberByIdAsync(Guid userId);
+        Task<User?> GetUserByIdAsync(Guid userId);
         Task<Component?> GetComponentInSoftwareAsync(Guid componentId, Guid softwareId);
         Task<Environment?> GetEnvironmentInSoftwareAsync(Guid environmentId, Guid softwareId);
         Task<Release?> GetReleaseInSoftwareAsync(Guid releaseId, Guid softwareId);
-        Task<Developer?> GetDeveloperInSoftwareAsync(Guid developerId, Guid softwareId);
+        Task<User?> GetDeveloperInSoftwareAsync(Guid developerId, Guid softwareId);
         Task<bool> NonDraftTicketExistsInSoftwareAsync(Guid ticketId, Guid softwareId);
         Task<bool> HasDuplicatesAsync(Guid ticketId);
         Task<List<TicketListItemDto>> GetTicketsAsync(Guid softwareId, Guid currentUserId, TicketFilterDto filter);

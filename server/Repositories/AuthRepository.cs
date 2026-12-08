@@ -13,30 +13,17 @@ namespace server.Repositories
             _context = context;
         }
 
-        public async Task<Administrator?> GetAdminByLoginAsync(string login)
+        public async Task<User?> GetUserByLoginAsync(string login)
         {
             var lower = login.Trim().ToLower();
-            return await _context.Administrators
-                .FirstOrDefaultAsync(a => a.Login.ToLower() == lower);
-        }
-
-        public async Task<TeamMember?> GetMemberByLoginAsync(string login)
-        {
-            var lower = login.Trim().ToLower();
-            return await _context.TeamMembers
+            return await _context.Users
                 .Include(m => m.RegisteredBy)
                 .FirstOrDefaultAsync(m => m.Login.ToLower() == lower);
         }
 
-        public async Task<Administrator?> GetAdminByIdAsync(Guid id)
+        public async Task<User?> GetUserByIdAsync(Guid id)
         {
-            return await _context.Administrators
-                .FirstOrDefaultAsync(a => a.Id == id);
-        }
-
-        public async Task<TeamMember?> GetMemberByIdAsync(Guid id)
-        {
-            return await _context.TeamMembers
+            return await _context.Users
                 .Include(m => m.RegisteredBy)
                 .FirstOrDefaultAsync(m => m.Id == id);
         }

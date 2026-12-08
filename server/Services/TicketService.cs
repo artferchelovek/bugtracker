@@ -631,18 +631,8 @@ namespace server.Services
 
         private async Task EnsureActiveUserAsync(Guid userId)
         {
-            var member = await _repository.GetTeamMemberByIdAsync(userId);
-            if (member != null)
-            {
-                if (!member.IsActive)
-                {
-                    throw new UnauthorizedAccessException("Пользователь деактивирован.");
-                }
-
-                return;
-            }
-
-            if (!await _repository.AdministratorExistsAsync(userId))
+            var member = await _repository.GetUserByIdAsync(userId);
+            if (member == null || !member.IsActive)
             {
                 throw new UnauthorizedAccessException("Пользователь не найден или деактивирован.");
             }
@@ -656,36 +646,36 @@ namespace server.Services
             }
         }
 
-        private async Task<Tester> GetRequiredTesterAsync(Guid userId)
+        private async Task<User> GetRequiredTesterAsync(Guid userId)
         {
-            var member = await _repository.GetTeamMemberByIdAsync(userId);
+            var member = await _repository.GetUserByIdAsync(userId);
             if (member == null || !member.IsActive)
             {
                 throw new UnauthorizedAccessException("Пользователь не найден или деактивирован.");
             }
 
-            if (member is not Tester tester)
+            if (member.Role != UserRole.Tester)
             {
                 throw new UnauthorizedAccessException("Действие доступно только тестировщику.");
             }
 
-            return tester;
+            return member;
         }
 
-        private async Task<Developer> GetRequiredDeveloperAsync(Guid userId)
+        private async Task<User> GetRequiredDeveloperAsync(Guid userId)
         {
-            var member = await _repository.GetTeamMemberByIdAsync(userId);
+            var member = await _repository.GetUserByIdAsync(userId);
             if (member == null || !member.IsActive)
             {
                 throw new UnauthorizedAccessException("Пользователь не найден или деактивирован.");
             }
 
-            if (member is not Developer developer)
+            if (member.Role != UserRole.Developer)
             {
                 throw new UnauthorizedAccessException("Действие доступно только разработчику.");
             }
 
-            return developer;
+            return member;
         }
 
         private async Task<Ticket> GetRequiredTicketAsync(Guid ticketId, Guid softwareId, Guid? currentUserId = null)
@@ -699,7 +689,7 @@ namespace server.Services
             return ticket;
         }
 
-        private async Task<(Component Component, Models.Environment Environment, Release Release, Developer? Assignee)> ValidateSoftwareItemsAsync(
+        private async Task<(Component Component, Models.Environment Environment, Release Release, User? Assignee)> ValidateSoftwareItemsAsync(
             Guid softwareId,
             Guid componentId,
             Guid environmentId,
@@ -725,15 +715,15 @@ namespace server.Services
                 throw new ArgumentException("Указанный релиз не найден в текущем проекте.");
             }
 
-            Developer? assignee = null;
+            User? assignee = null;
             if (assigneeId.HasValue)
             {
                 if (existingAssigneeId.HasValue && assigneeId.Value == existingAssigneeId.Value)
                 {
-                    var member = await _repository.GetTeamMemberByIdAsync(assigneeId.Value);
-                    if (member is Developer existingDeveloper && existingDeveloper.IsActive)
+                    var member = await _repository.GetUserByIdAsync(assigneeId.Value);
+                    if (member is { Role: UserRole.Developer, IsActive: true })
                     {
-                        assignee = existingDeveloper;
+                        assignee = member;
                     }
                 }
                 else
@@ -877,7 +867,7 @@ namespace server.Services
                         TicketId = c.TicketId,
                         AuthorId = c.AuthorId,
                         AuthorName = c.Author?.FullName ?? string.Empty,
-                        AuthorRole = c.Author is Tester ? nameof(Tester) : c.Author is Developer ? nameof(Developer) : string.Empty,
+                        AuthorRole = c.Author?.Role.ToString() ?? string.Empty,
                         Text = c.Text,
                         Reactions = new Dictionary<string, int>(c.Reactions),
                         CreatedAt = c.CreatedAt,

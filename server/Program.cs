@@ -1,3 +1,4 @@
+using server.Models.Enums;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -101,7 +102,7 @@ using (var scope = app.Services.CreateScope())
     {
         db.Database.Migrate();
 
-        var admin = db.Administrators.OrderBy(a => a.Id).FirstOrDefault();
+        var admin = db.Users.Where(u => u.Role == UserRole.Admin).OrderBy(a => a.Id).FirstOrDefault();
         if (admin == null)
         {
             var adminLogin = app.Configuration["AdminSeed:Login"]
@@ -111,14 +112,17 @@ using (var scope = app.Services.CreateScope())
             var adminPassword = app.Configuration["AdminSeed:Password"]
                 ?? throw new InvalidOperationException("AdminSeed:Password is not configured.");
 
-            admin = new Administrator
+            admin = new User
             {
                 Id = Guid.NewGuid(),
                 Login = adminLogin,
+                FullName = "Administrator",
+                Position = "System Administrator",
+                Role = UserRole.Admin,
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(adminPassword),
                 Email = adminEmail
             };
-            db.Administrators.Add(admin);
+            db.Users.Add(admin);
             db.SaveChanges();
         }
     }

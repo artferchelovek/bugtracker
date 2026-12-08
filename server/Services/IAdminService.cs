@@ -6,6 +6,7 @@ namespace server.Services
     {
         Task<UserDto> RegisterUserAsync(CreateUserDto dto, Guid adminId);
         Task<List<UserDto>> GetUsersAsync();
+        Task<UserDto?> UpdateUserAsync(Guid id, UpdateUserDto dto, Guid adminId);
         Task<bool> DeactivateUserAsync(Guid id);
     }
 }

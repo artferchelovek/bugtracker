@@ -1,3 +1,4 @@
+using server.Models.Enums;
 using server.DTOs;
 using server.Models;
 using server.Repositories;
@@ -8,21 +9,43 @@ namespace server.Services
     public class SoftwareService : ISoftwareService
     {
         private readonly ISoftwareRepository _repository;
+        private readonly IAttachmentStorage _attachmentStorage;
+        private readonly ILogger<SoftwareService> _logger;
 
-        public SoftwareService(ISoftwareRepository repository)
+        public SoftwareService(ISoftwareRepository repository, IAttachmentStorage attachmentStorage, ILogger<SoftwareService> logger)
         {
             _repository = repository;
+            _attachmentStorage = attachmentStorage;
+            _logger = logger;
+        }
+
+        public async Task DeleteSoftwareAsync(Guid softwareId, Guid currentUserId)
+        {
+            await ValidateOwnerAccessAsync(softwareId, currentUserId, includeDetails: false);
+            if (!await _repository.DeleteAsync(softwareId))
+            {
+                throw new KeyNotFoundException("Программное обеспечение не найдено.");
+            }
+
+            try
+            {
+                _attachmentStorage.DeleteSoftwareFolder(softwareId);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "Failed to delete attachment folder for software {SoftwareId}.", softwareId);
+            }
         }
 
         public async Task<SoftwareDto> CreateSoftwareAsync(CreateSoftwareDto dto, Guid currentUserId)
         {
-            var creator = await _repository.GetTeamMemberByIdAsync(currentUserId);
+            var creator = await _repository.GetUserByIdAsync(currentUserId);
             if (creator == null || !creator.IsActive)
             {
                 throw new UnauthorizedAccessException("Пользователь не найден или деактивирован.");
             }
 
-            if (creator is not Tester tester)
+            if (creator.Role != UserRole.Tester)
             {
                 throw new UnauthorizedAccessException("Только тестировщик может создавать программное обеспечение.");
             }
@@ -50,10 +73,10 @@ namespace server.Services
                 ContactEmail = dto.ContactEmail?.Trim() ?? string.Empty,
                 TechStack = dto.TechStack?.Trim() ?? string.Empty,
                 OwnerId = currentUserId,
-                Owner = tester
+                Owner = creator
             };
 
-            software.Members.Add(tester);
+            software.Members.Add(creator);
 
             if (dto.DeveloperIds != null && dto.DeveloperIds.Count > 0)
             {
@@ -117,7 +140,7 @@ namespace server.Services
                 ContactEmail = software.ContactEmail,
                 TechStack = software.TechStack,
                 OwnerId = software.OwnerId,
-                OwnerName = tester.FullName,
+                OwnerName = creator.FullName,
                 IsInMyList = true,
                 ComponentsCount = software.Components.Count,
                 ReleasesCount = software.Releases.Count,
@@ -176,7 +199,7 @@ namespace server.Services
                 return false;
             }
 
-            var member = await _repository.GetTeamMemberByIdAsync(currentUserId);
+            var member = await _repository.GetUserByIdAsync(currentUserId);
             if (member == null || !member.IsActive)
             {
                 throw new UnauthorizedAccessException("Пользователь не найден или деактивирован.");
@@ -335,14 +358,14 @@ namespace server.Services
 
             var developers = distinctIds.Count > 0
                 ? await _repository.GetDevelopersByIdsAsync(distinctIds)
-                : new List<Developer>();
+                : new List<User>();
 
             if (developers.Count != distinctIds.Count)
             {
                 throw new ArgumentException("Один или несколько указанных разработчиков не найдены или деактивированы.");
             }
 
-            var currentDevelopers = software.Members.OfType<Developer>().ToList();
+            var currentDevelopers = software.Members.Where(u => u.Role == UserRole.Developer).ToList();
             foreach (var existing in currentDevelopers)
             {
                 if (!distinctIds.Contains(existing.Id))
@@ -365,15 +388,17 @@ namespace server.Services
             return MapParticipatingDevelopers(software, counts);
         }
 
-        private async Task<Software> ValidateOwnerAccessAsync(Guid softwareId, Guid currentUserId)
+        private async Task<Software> ValidateOwnerAccessAsync(Guid softwareId, Guid currentUserId, bool includeDetails = true)
         {
-            var software = await _repository.GetByIdWithDetailsAsync(softwareId);
+            var software = includeDetails
+                ? await _repository.GetByIdWithDetailsAsync(softwareId)
+                : await _repository.GetByIdAsync(softwareId);
             if (software == null)
             {
                 throw new KeyNotFoundException("Программное обеспечение не найдено.");
             }
 
-            var member = await _repository.GetTeamMemberByIdAsync(currentUserId);
+            var member = await _repository.GetUserByIdAsync(currentUserId);
             if (member == null || !member.IsActive)
             {
                 throw new UnauthorizedAccessException("Пользователь не найден или деактивирован.");
@@ -433,14 +458,14 @@ namespace server.Services
         private static List<UserDto> MapParticipatingDevelopers(Software software, Dictionary<Guid, int> ticketCounts)
         {
             return software.Members
-                .OfType<Developer>()
+                .Where(u => u.Role == UserRole.Developer)
                 .Where(d => d.IsActive)
                 .Select(d => ToUserDto(d, ticketCounts.GetValueOrDefault(d.Id, 0)))
                 .OrderBy(d => d.FullName)
                 .ToList();
         }
 
-        private static UserDto ToUserDto(Developer developer, int activeTicketsCount)
+        private static UserDto ToUserDto(User developer, int activeTicketsCount)
         {
             return new UserDto
             {
@@ -449,7 +474,7 @@ namespace server.Services
                 FullName = developer.FullName,
                 Email = developer.Email,
                 Position = developer.Position,
-                Role = nameof(Developer),
+                Role = nameof(UserRole.Developer),
                 IsActive = developer.IsActive,
                 RegisteredByLogin = null,
                 ActiveTicketsCount = activeTicketsCount

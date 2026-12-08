@@ -9,7 +9,7 @@ namespace server.Models
         public Ticket? Ticket { get; set; }
 
         public Guid DeveloperId { get; set; }
-        public Developer? Developer { get; set; }
+        public User? Developer { get; set; }
 
         public string MrCommitUrl { get; set; } = string.Empty;
 
@@ -27,7 +27,7 @@ namespace server.Models
         public Ticket? Ticket { get; set; }
 
         public Guid AuthorId { get; set; }
-        public TeamMember? Author { get; set; }
+        public User? Author { get; set; }
 
         public string Text { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -47,7 +47,7 @@ namespace server.Models
         public string StorageUrl { get; set; } = string.Empty;
 
         public Guid? UploadedById { get; set; }
-        public TeamMember? UploadedBy { get; set; }
+        public User? UploadedBy { get; set; }
         public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
     }
 
@@ -58,7 +58,7 @@ namespace server.Models
         public Ticket? Ticket { get; set; }
 
         public Guid? ChangedById { get; set; }
-        public TeamMember? ChangedBy { get; set; }
+        public User? ChangedBy { get; set; }
 
         public string FieldChanged { get; set; } = string.Empty;
         public string? OldValue { get; set; }

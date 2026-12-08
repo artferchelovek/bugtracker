@@ -26,110 +26,37 @@ namespace server.Services
                 return null;
             }
 
-            var login = dto.Login.Trim();
-
-            var member = await _repository.GetMemberByLoginAsync(login);
-            if (member != null)
-            {
-                if (!member.IsActive)
-                {
-                    return null;
-                }
-
-                if (!BCrypt.Net.BCrypt.Verify(dto.Password, member.PasswordHash))
-                {
-                    return null;
-                }
-
-                var role = member is Tester ? "Tester" : "Developer";
-                var token = GenerateJwtToken(member.Id, member.Login, role, member.Email);
-
-                return new LoginResponseDto
-                {
-                    Token = token,
-                    User = new UserDto
-                    {
-                        Id = member.Id,
-                        Login = member.Login,
-                        FullName = member.FullName,
-                        Email = member.Email,
-                        Position = member.Position,
-                        Role = role,
-                        IsActive = member.IsActive,
-                        RegisteredByLogin = member.RegisteredBy?.Login
-                    }
-                };
-            }
-
-            var admin = await _repository.GetAdminByLoginAsync(login);
-            if (admin != null)
-            {
-                if (!BCrypt.Net.BCrypt.Verify(dto.Password, admin.PasswordHash))
-                {
-                    return null;
-                }
-
-                var token = GenerateJwtToken(admin.Id, admin.Login, "Admin", admin.Email);
-
-                return new LoginResponseDto
-                {
-                    Token = token,
-                    User = new UserDto
-                    {
-                        Id = admin.Id,
-                        Login = admin.Login,
-                        FullName = "Administrator",
-                        Email = admin.Email,
-                        Position = "System Administrator",
-                        Role = "Admin",
-                        IsActive = true,
-                        RegisteredByLogin = null
-                    }
-                };
-            }
-
-            return null;
-        }
-
-        public async Task<UserDto?> GetCurrentUserAsync(Guid userId, string role)
-        {
-            if (role.Equals("Admin", StringComparison.OrdinalIgnoreCase))
-            {
-                var admin = await _repository.GetAdminByIdAsync(userId);
-                if (admin == null)
-                {
-                    return null;
-                }
-
-                return new UserDto
-                {
-                    Id = admin.Id,
-                    Login = admin.Login,
-                    FullName = "Administrator",
-                    Email = admin.Email,
-                    Position = "System Administrator",
-                    Role = "Admin",
-                    IsActive = true,
-                    RegisteredByLogin = null
-                };
-            }
-
-            var member = await _repository.GetMemberByIdAsync(userId);
-            if (member == null || !member.IsActive)
+            var user = await _repository.GetUserByLoginAsync(dto.Login.Trim());
+            if (user == null || !user.IsActive || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
             {
                 return null;
             }
 
+            return new LoginResponseDto
+            {
+                Token = GenerateJwtToken(user.Id, user.Login, user.Role.ToString(), user.Email),
+                User = ToDto(user)
+            };
+        }
+
+        public async Task<UserDto?> GetCurrentUserAsync(Guid userId, string role)
+        {
+            var user = await _repository.GetUserByIdAsync(userId);
+            return user != null && user.IsActive && user.Role.ToString() == role ? ToDto(user) : null;
+        }
+
+        private static UserDto ToDto(User user)
+        {
             return new UserDto
             {
-                Id = member.Id,
-                Login = member.Login,
-                FullName = member.FullName,
-                Email = member.Email,
-                Position = member.Position,
-                Role = member is Tester ? "Tester" : "Developer",
-                IsActive = member.IsActive,
-                RegisteredByLogin = member.RegisteredBy?.Login
+                Id = user.Id,
+                Login = user.Login,
+                FullName = user.FullName,
+                Email = user.Email,
+                Position = user.Position,
+                Role = user.Role.ToString(),
+                IsActive = user.IsActive,
+                RegisteredByLogin = user.RegisteredBy?.Login
             };
         }
 
