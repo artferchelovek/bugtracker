@@ -9,15 +9,24 @@ import CreateProjectForm from "./CreateProjectForm.tsx";
 
 interface HeaderProps {
   user: User;
+  ticketSearch?: Pick<SearchProps, "value" | "onValueChange">;
 }
 
 interface SearchProps {
   textPlaceholder: string;
   className?: string;
   style?: CSSProperties;
+  value?: string;
+  onValueChange?: (value: string) => void;
 }
 
-export function Search({ textPlaceholder, className, style }: SearchProps) {
+export function Search({
+  textPlaceholder,
+  className,
+  style,
+  value,
+  onValueChange,
+}: SearchProps) {
   const searchClassName = className
     ? `${styles.search} ${className}`
     : styles.search;
@@ -25,7 +34,15 @@ export function Search({ textPlaceholder, className, style }: SearchProps) {
   return (
     <div className={searchClassName} style={style}>
       <span className="material-symbols-outlined">search</span>
-      <input type="text" placeholder={textPlaceholder} />
+      <input
+        type="text"
+        placeholder={textPlaceholder}
+        aria-label={textPlaceholder}
+        value={value}
+        onChange={
+          onValueChange && ((event) => onValueChange(event.target.value))
+        }
+      />
     </div>
   );
 }
@@ -100,7 +117,7 @@ function AddProjectList(props: {
   );
 }
 
-export default function Header({ user }: HeaderProps) {
+export default function Header({ user, ticketSearch }: HeaderProps) {
   const navigate = useNavigate();
   const [projects, setProjects] = useState<Project[]>([]);
   const selectedProjectId = localStorage.getItem("selectedProject");
@@ -169,7 +186,7 @@ export default function Header({ user }: HeaderProps) {
         </details>
       </div>
 
-      <Search textPlaceholder="поиск тикетов" />
+      <Search textPlaceholder="поиск тикетов" {...ticketSearch} />
 
       <div className={styles.profile}>
         <span className="material-symbols-outlined">account_circle</span>

@@ -50,6 +50,23 @@ export interface TicketListItem {
   attachments_count: number;
 }
 
+export interface TicketListFilters {
+  status?: TicketStatus;
+  assigned_to_me?: boolean;
+  created_by_me?: boolean;
+  search?: string;
+}
+
+interface TicketActivity {
+  fixes: { developer_id: string; mr_commit_url: string }[];
+  history: {
+    changed_by_id: string | null;
+    field_changed: string;
+    new_value: string | null;
+    changed_at: string;
+  }[];
+}
+
 export interface TicketInput {
   title: string;
   description: string | null;
@@ -94,9 +111,21 @@ export const ticket = {
   async publish(projectId: string, ticketId: string) {
     await api.post(`/software/${projectId}/tickets/${ticketId}/publish`);
   },
-  async getAll(projectId: string) {
+  async getAll(
+    projectId: string,
+    params?: TicketListFilters,
+    signal?: AbortSignal,
+  ) {
     const response = await api.get<TicketListItem[]>(
       `/software/${projectId}/tickets`,
+      { params, signal },
+    );
+    return response.data;
+  },
+  async getActivity(projectId: string, ticketId: string, signal: AbortSignal) {
+    const response = await api.get<TicketActivity>(
+      `/software/${projectId}/tickets/${ticketId}`,
+      { signal },
     );
     return response.data;
   },

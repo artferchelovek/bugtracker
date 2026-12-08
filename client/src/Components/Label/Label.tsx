@@ -4,19 +4,24 @@ interface LabelProps {
   text?: string;
   isActive?: boolean;
   onClick?: () => void;
+  disabled?: boolean;
 }
 
 export default function Label({
   text = "Label",
-  isActive = false,
+  isActive,
   onClick,
+  disabled,
 }: LabelProps) {
   return (
-    <div
+    <button
+      type="button"
       className={`${styles.labelContainer} ${isActive ? styles.active : ""}`}
       onClick={onClick}
+      aria-pressed={isActive}
+      disabled={disabled}
     >
-      <p>{text}</p>
-    </div>
+      {text}
+    </button>
   );
 }
