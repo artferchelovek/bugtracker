@@ -8,13 +8,13 @@ namespace server.Models
         public string TechStack { get; set; } = string.Empty;
 
         public Guid OwnerId { get; set; }
-        public Tester? Owner { get; set; }
+        public User? Owner { get; set; }
 
         public ICollection<Component> Components { get; set; } = new List<Component>();
         public ICollection<Release> Releases { get; set; } = new List<Release>();
         public ICollection<Environment> Environments { get; set; } = new List<Environment>();
         public ICollection<Ticket> Tickets { get; set; } = new List<Ticket>();
-        public ICollection<TeamMember> Members { get; set; } = new List<TeamMember>();
+        public ICollection<User> Members { get; set; } = new List<User>();
     }
 
     public class Component

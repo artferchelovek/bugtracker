@@ -21,14 +21,9 @@ namespace server.Repositories
             return await _context.Softwares.AnyAsync(s => s.Id == softwareId);
         }
 
-        public async Task<bool> AdministratorExistsAsync(Guid userId)
+        public async Task<User?> GetUserByIdAsync(Guid userId)
         {
-            return await _context.Administrators.AsNoTracking().AnyAsync(a => a.Id == userId);
-        }
-
-        public async Task<TeamMember?> GetTeamMemberByIdAsync(Guid userId)
-        {
-            return await _context.TeamMembers.FirstOrDefaultAsync(m => m.Id == userId);
+            return await _context.Users.FirstOrDefaultAsync(m => m.Id == userId);
         }
 
         public async Task<Component?> GetComponentInSoftwareAsync(Guid componentId, Guid softwareId)
@@ -49,9 +44,9 @@ namespace server.Repositories
                 .FirstOrDefaultAsync(r => r.Id == releaseId && r.SoftwareId == softwareId);
         }
 
-        public async Task<Developer?> GetDeveloperInSoftwareAsync(Guid developerId, Guid softwareId)
+        public async Task<User?> GetDeveloperInSoftwareAsync(Guid developerId, Guid softwareId)
         {
-            return await _context.Developers
+            return await _context.Users.Where(u => u.Role == UserRole.Developer)
                 .FirstOrDefaultAsync(d => d.Id == developerId && d.IsActive && d.ParticipatingSoftwares.Any(s => s.Id == softwareId));
         }
 

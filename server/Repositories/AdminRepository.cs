@@ -1,3 +1,4 @@
+using server.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 using server.Data;
 using server.Models;
@@ -13,47 +14,39 @@ namespace server.Repositories
             _context = context;
         }
 
-        public async Task<bool> LoginExistsAsync(string login)
+        public async Task<bool> LoginExistsAsync(string login, Guid? exceptId = null)
         {
             var lower = login.Trim().ToLower();
-            var inMembers = await _context.TeamMembers.AnyAsync(m => m.Login.ToLower() == lower);
-            var inAdmins = await _context.Administrators.AnyAsync(a => a.Login.ToLower() == lower);
-
-            return inMembers || inAdmins;
+            return await _context.Users.AnyAsync(u => (!exceptId.HasValue || u.Id != exceptId.Value) && u.Login.ToLower() == lower);
         }
 
-        public async Task<bool> EmailExistsAsync(string email)
+        public async Task<bool> EmailExistsAsync(string email, Guid? exceptId = null)
         {
             var lower = email.Trim().ToLower();
-            return await _context.TeamMembers.AnyAsync(m => m.Email.ToLower() == lower);
+            return await _context.Users.AnyAsync(m => (!exceptId.HasValue || m.Id != exceptId.Value) && m.Email.ToLower() == lower);
         }
 
-        public async Task<Administrator?> GetFirstAdminAsync()
+        public async Task<User?> GetAdminByIdAsync(Guid id)
         {
-            return await _context.Administrators.FirstOrDefaultAsync();
+            return await _context.Users.FirstOrDefaultAsync(a => a.Id == id && a.Role == UserRole.Admin && a.IsActive);
         }
 
-        public async Task<Administrator?> GetAdminByIdAsync(Guid id)
+        public void AddUser(User member)
         {
-            return await _context.Administrators.FirstOrDefaultAsync(a => a.Id == id);
+            _context.Users.Add(member);
         }
 
-        public void AddUser(TeamMember member)
+        public async Task<List<User>> GetAllUsersAsync()
         {
-            _context.TeamMembers.Add(member);
-        }
-
-        public async Task<List<TeamMember>> GetAllUsersAsync()
-        {
-            return await _context.TeamMembers
+            return await _context.Users
                 .Include(m => m.RegisteredBy)
                 .OrderBy(m => m.FullName)
                 .ToListAsync();
         }
 
-        public async Task<TeamMember?> GetUserByIdAsync(Guid id)
+        public async Task<User?> GetUserByIdAsync(Guid id)
         {
-            return await _context.TeamMembers
+            return await _context.Users
                 .Include(m => m.RegisteredBy)
                 .FirstOrDefaultAsync(m => m.Id == id);
         }

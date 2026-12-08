@@ -1,5 +1,12 @@
 namespace server.Models.Enums
 {
+    public enum UserRole
+    {
+        Tester,
+        Developer,
+        Admin
+    }
+
     public enum TicketStatus
     {
         OPEN,

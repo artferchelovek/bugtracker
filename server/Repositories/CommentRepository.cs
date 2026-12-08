@@ -13,9 +13,9 @@ namespace server.Repositories
             _context = context;
         }
 
-        public async Task<TeamMember?> GetTeamMemberByIdAsync(Guid userId)
+        public async Task<User?> GetUserByIdAsync(Guid userId)
         {
-            return await _context.TeamMembers.FirstOrDefaultAsync(m => m.Id == userId);
+            return await _context.Users.FirstOrDefaultAsync(m => m.Id == userId);
         }
 
         public async Task<Ticket?> GetTicketInSoftwareAsync(Guid ticketId, Guid softwareId)

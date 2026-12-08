@@ -185,7 +185,7 @@ namespace server.Services
                 throw new InvalidOperationException("Нельзя удалять вложения у закрытого тикета.");
             }
 
-            if (attachment.UploadedById != member.Id && member is not Tester)
+            if (attachment.UploadedById != member.Id && member.Role != UserRole.Tester)
             {
                 throw new UnauthorizedAccessException("Удалить вложение может только автор загрузки или тестировщик.");
             }
@@ -198,9 +198,9 @@ namespace server.Services
             return true;
         }
 
-        private async Task<TeamMember> GetRequiredActiveMemberAsync(Guid userId)
+        private async Task<User> GetRequiredActiveMemberAsync(Guid userId)
         {
-            var member = await _repository.GetTeamMemberByIdAsync(userId);
+            var member = await _repository.GetUserByIdAsync(userId);
             if (member == null || !member.IsActive)
             {
                 throw new UnauthorizedAccessException("Пользователь не найден или деактивирован.");
@@ -223,7 +223,7 @@ namespace server.Services
             };
         }
 
-        private static AttachmentDto ToDto(Attachment attachment, TeamMember? uploader)
+        private static AttachmentDto ToDto(Attachment attachment, User? uploader)
         {
             return new AttachmentDto
             {

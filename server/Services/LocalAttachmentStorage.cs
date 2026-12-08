@@ -53,6 +53,15 @@ namespace server.Services
             }
         }
 
+        public void DeleteSoftwareFolder(Guid softwareId)
+        {
+            var folderPath = Path.Combine(_rootPath, softwareId.ToString());
+            if (Directory.Exists(folderPath))
+            {
+                Directory.Delete(folderPath, recursive: true);
+            }
+        }
+
         private string GetFilePath(Guid softwareId, Guid ticketId, Guid attachmentId, string extension)
         {
             return Path.Combine(_rootPath, softwareId.ToString(), ticketId.ToString(), $"{attachmentId}{extension}");

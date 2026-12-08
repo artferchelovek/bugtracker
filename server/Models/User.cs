@@ -1,6 +1,8 @@
+using server.Models.Enums;
+
 namespace server.Models
 {
-    public abstract class TeamMember
+    public class User
     {
         public Guid Id { get; set; } = Guid.NewGuid();
         public string FullName { get; set; } = string.Empty;
@@ -10,20 +12,15 @@ namespace server.Models
         public string Email { get; set; } = string.Empty;
         public bool IsActive { get; set; } = true;
 
-        public Guid RegisteredById { get; set; }
-        public Administrator RegisteredBy { get; set; } = null!;
+        public Guid? RegisteredById { get; set; }
+        public User? RegisteredBy { get; set; }
+
+        public UserRole Role { get; set; }
+        public ICollection<User> RegisteredUsers { get; set; } = new List<User>();
 
         public ICollection<Software> ParticipatingSoftwares { get; set; } = new List<Software>();
-    }
-
-    public class Tester : TeamMember
-    {
         public ICollection<Ticket> CreatedTickets { get; set; } = new List<Ticket>();
         public ICollection<Software> OwnedSoftwares { get; set; } = new List<Software>();
-    }
-
-    public class Developer : TeamMember
-    {
         public ICollection<Ticket> AssignedTickets { get; set; } = new List<Ticket>();
         public ICollection<Fix> SubmittedFixes { get; set; } = new List<Fix>();
     }

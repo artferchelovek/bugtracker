@@ -130,9 +130,9 @@ namespace server.Services
             return ToDto(comment);
         }
 
-        private async Task<TeamMember> GetRequiredActiveMemberAsync(Guid userId)
+        private async Task<User> GetRequiredActiveMemberAsync(Guid userId)
         {
-            var member = await _repository.GetTeamMemberByIdAsync(userId);
+            var member = await _repository.GetUserByIdAsync(userId);
             if (member == null || !member.IsActive)
             {
                 throw new UnauthorizedAccessException("Пользователь не найден или деактивирован.");
@@ -162,7 +162,7 @@ namespace server.Services
             return value.Trim();
         }
 
-        private static CommentDto ToDto(Comment comment, TeamMember? authorOverride = null)
+        private static CommentDto ToDto(Comment comment, User? authorOverride = null)
         {
             var author = authorOverride ?? comment.Author;
             return new CommentDto
@@ -171,7 +171,7 @@ namespace server.Services
                 TicketId = comment.TicketId,
                 AuthorId = comment.AuthorId,
                 AuthorName = author?.FullName ?? string.Empty,
-                AuthorRole = author is Tester ? nameof(Tester) : author is Developer ? nameof(Developer) : string.Empty,
+                AuthorRole = author?.Role.ToString() ?? string.Empty,
                 Text = comment.Text,
                 Reactions = new Dictionary<string, int>(comment.Reactions),
                 CreatedAt = comment.CreatedAt,

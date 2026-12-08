@@ -32,10 +32,10 @@ namespace server.Models
         public Release? FixedInRelease { get; set; }
 
         public Guid ReporterId { get; set; }
-        public Tester? Reporter { get; set; }
+        public User? Reporter { get; set; }
 
         public Guid? AssigneeId { get; set; }
-        public Developer? Assignee { get; set; }
+        public User? Assignee { get; set; }
 
         public Guid? DuplicateOfId { get; set; }
         public Ticket? DuplicateOf { get; set; }
