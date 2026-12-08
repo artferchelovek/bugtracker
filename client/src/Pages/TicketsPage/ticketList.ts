@@ -39,7 +39,7 @@ export async function loadTicketView(
     const batch = candidates.slice(offset, offset + 6);
     const includesTicket = await Promise.all(
       batch.map(async (row) => {
-        const { fixes, history } = await ticket.getActivity(
+        const { fixes, history } = await ticket.getById(
           projectId,
           row.id,
           signal,

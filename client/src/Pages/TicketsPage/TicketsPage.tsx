@@ -1,7 +1,7 @@
 import styles from "./TicketsPage.module.css";
 import SideMenu from "../../Components/SideMenu/SideMenu.tsx";
 import { useAuth } from "../../logic/authContext.ts";
-import { Navigate } from "react-router";
+import { Link, Navigate, useNavigate } from "react-router";
 import Header, { Search } from "../../Components/Header/Header.tsx";
 import Label from "../../Components/Label/Label.tsx";
 import TicketPriorityBadge from "../../Components/TicketPriorityBadge/TicketPriorityBadge.tsx";
@@ -32,6 +32,7 @@ type TicketResult =
 
 export default function TicketsPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const userId = user?.id;
   const projectId = localStorage.getItem("selectedProject");
   const [view, setView] = useState<TicketView>("created");
@@ -164,7 +165,19 @@ export default function TicketsPage() {
                   </colgroup>
                   <tbody>
                     {tickets?.map((ticket) => (
-                      <tr key={ticket.id}>
+                      <tr
+                        key={ticket.id}
+                        onClick={(event) => {
+                          if (
+                            event.target instanceof Element &&
+                            event.target.closest("a, input")
+                          )
+                            return;
+                          navigate(
+                            `/tickets/${ticket.software_id}/${ticket.id}`,
+                          );
+                        }}
+                      >
                         <td className={styles.input}>
                           <input
                             type="checkbox"
@@ -173,7 +186,11 @@ export default function TicketsPage() {
                         </td>
                         <td>
                           <div className={styles.names}>
-                            <span>{`${ticket.title.slice(0, 50)}${ticket.title.length > 50 ? ".." : ""}`}</span>
+                            <Link
+                              to={`/tickets/${ticket.software_id}/${ticket.id}`}
+                            >
+                              {`${ticket.title.slice(0, 50)}${ticket.title.length > 50 ? ".." : ""}`}
+                            </Link>
                             <span>
                               {`${ticket.steps_to_reproduce
                                 .replace("\n", " → ")

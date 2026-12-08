@@ -159,6 +159,16 @@
 
     tr {
         height: 64px;
+        cursor: pointer;
+    }
+
+    a {
+        color: inherit;
+        text-decoration: none;
+    }
+
+    a:hover {
+        text-decoration: underline;
     }
 
     td {

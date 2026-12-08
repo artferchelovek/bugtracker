@@ -10,6 +10,7 @@ import CreateProjectForm from "./CreateProjectForm.tsx";
 interface HeaderProps {
   user: User;
   ticketSearch?: Pick<SearchProps, "value" | "onValueChange">;
+  ticketProjectId?: string;
 }
 
 interface SearchProps {
@@ -117,25 +118,24 @@ function AddProjectList(props: {
   );
 }
 
-export default function Header({ user, ticketSearch }: HeaderProps) {
+export default function Header({
+  user,
+  ticketSearch,
+  ticketProjectId,
+}: HeaderProps) {
   const navigate = useNavigate();
   const [projects, setProjects] = useState<Project[]>([]);
-  const selectedProjectId = localStorage.getItem("selectedProject");
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const selectedProjectId =
+    ticketProjectId ?? localStorage.getItem("selectedProject");
+  const selectedProject = projects.find(
+    (item) => item.id === selectedProjectId,
+  );
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
     const getProjects = async () => {
       try {
-        const projectsRes = await project.getMyProjects();
-        setProjects(projectsRes);
-        const selProj = projectsRes.find((item) => {
-          return item.id === selectedProjectId;
-        });
-
-        if (selProj) {
-          setSelectedProject(selProj);
-        }
+        setProjects(await project.getMyProjects());
       } catch (e) {
         console.log(e);
       }
@@ -167,7 +167,8 @@ export default function Header({ user, ticketSearch }: HeaderProps) {
                   event.currentTarget
                     .closest("details")
                     ?.removeAttribute("open");
-                  window.location.reload();
+                  if (ticketProjectId) navigate("/tickets");
+                  else window.location.reload();
                 }}
               >
                 <span className="material-symbols-outlined">folder</span>
