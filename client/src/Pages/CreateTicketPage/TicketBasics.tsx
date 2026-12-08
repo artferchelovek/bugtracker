@@ -8,6 +8,7 @@ type BuildField = "componentId" | "releaseId" | "environmentId";
 interface TicketBasicsProps {
   values: Record<BuildField, string> & { title: string };
   options: TicketOptions | null;
+  titleLimit?: number;
   onTitleChange: (title: string) => void;
   onBuildChange: (field: BuildField, value: string) => void;
 }
@@ -15,6 +16,7 @@ interface TicketBasicsProps {
 export default function TicketBasics({
   values: { title, componentId, releaseId, environmentId },
   options,
+  titleLimit = TITLE_LIMIT,
   onTitleChange,
   onBuildChange,
 }: TicketBasicsProps) {
@@ -26,14 +28,14 @@ export default function TicketBasics({
             <label htmlFor="ticket-title">НАЗВАНИЕ ТИКЕТА</label>
           </h2>
           <span>
-            {title.length}/{TITLE_LIMIT} символов
+            {title.length}/{titleLimit} символов
           </span>
         </div>
         <input
           className={styles.field}
           id="ticket-title"
           value={title}
-          maxLength={TITLE_LIMIT}
+          maxLength={titleLimit}
           required
           placeholder="поле ввода"
           onChange={(event) => onTitleChange(event.target.value)}

@@ -12,13 +12,19 @@ export default function MainPage() {
     return <Navigate to={"/login"} />;
   }
 
-  console.log(user);
+  const projectId = localStorage.getItem("selectedProject");
   return (
     <div className={styles.mainContainer}>
       <Header user={user} />
       <div className={styles.container}>
         <SideMenu type={user.role} />
-        {user.role === "Tester" ? <TesterPage /> : null}
+        {user.role !== "Admin" && (
+          <TesterPage
+            key={`${user.id}:${projectId}`}
+            userId={user.id}
+            projectId={projectId}
+          />
+        )}
       </div>
     </div>
   );

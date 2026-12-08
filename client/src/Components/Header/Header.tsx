@@ -1,7 +1,7 @@
 import styles from "./Header.module.css";
 import type { User } from "../../logic/auth.ts";
 import { useNavigate } from "react-router";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { type Project, project } from "../../logic/project.ts";
 import Modal from "../Modal/Modal.tsx";
 import Button from "../Button/Button.tsx";
@@ -9,13 +9,41 @@ import CreateProjectForm from "./CreateProjectForm.tsx";
 
 interface HeaderProps {
   user: User;
+  ticketSearch?: Pick<SearchProps, "value" | "onValueChange">;
+  ticketProjectId?: string;
 }
 
-export function Search({ textPlaceholder }: { textPlaceholder: string }) {
+interface SearchProps {
+  textPlaceholder: string;
+  className?: string;
+  style?: CSSProperties;
+  value?: string;
+  onValueChange?: (value: string) => void;
+}
+
+export function Search({
+  textPlaceholder,
+  className,
+  style,
+  value,
+  onValueChange,
+}: SearchProps) {
+  const searchClassName = className
+    ? `${styles.search} ${className}`
+    : styles.search;
+
   return (
-    <div className={styles.search}>
+    <div className={searchClassName} style={style}>
       <span className="material-symbols-outlined">search</span>
-      <input type="text" placeholder={textPlaceholder} />
+      <input
+        type="text"
+        placeholder={textPlaceholder}
+        aria-label={textPlaceholder}
+        value={value}
+        onChange={
+          onValueChange && ((event) => onValueChange(event.target.value))
+        }
+      />
     </div>
   );
 }
@@ -90,25 +118,24 @@ function AddProjectList(props: {
   );
 }
 
-export default function Header({ user }: HeaderProps) {
+export default function Header({
+  user,
+  ticketSearch,
+  ticketProjectId,
+}: HeaderProps) {
   const navigate = useNavigate();
   const [projects, setProjects] = useState<Project[]>([]);
-  const selectedProjectId = localStorage.getItem("selectedProject");
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const selectedProjectId =
+    ticketProjectId ?? localStorage.getItem("selectedProject");
+  const selectedProject = projects.find(
+    (item) => item.id === selectedProjectId,
+  );
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
     const getProjects = async () => {
       try {
-        const projectsRes = await project.getMyProjects();
-        setProjects(projectsRes);
-        const selProj = projectsRes.find((item) => {
-          return item.id === selectedProjectId;
-        });
-
-        if (selProj) {
-          setSelectedProject(selProj);
-        }
+        setProjects(await project.getMyProjects());
       } catch (e) {
         console.log(e);
       }
@@ -140,7 +167,8 @@ export default function Header({ user }: HeaderProps) {
                   event.currentTarget
                     .closest("details")
                     ?.removeAttribute("open");
-                  window.location.reload();
+                  if (ticketProjectId) navigate("/tickets");
+                  else window.location.reload();
                 }}
               >
                 <span className="material-symbols-outlined">folder</span>
@@ -159,7 +187,7 @@ export default function Header({ user }: HeaderProps) {
         </details>
       </div>
 
-      <Search textPlaceholder="поиск тикетов" />
+      <Search textPlaceholder="поиск тикетов" {...ticketSearch} />
 
       <div className={styles.profile}>
         <span className="material-symbols-outlined">account_circle</span>

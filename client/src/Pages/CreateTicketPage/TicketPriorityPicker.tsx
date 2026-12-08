@@ -1,13 +1,9 @@
 import type { TicketPriority } from "../../logic/ticket.ts";
+import TicketPriorityBadge from "../../Components/TicketPriorityBadge/TicketPriorityBadge.tsx";
+import { ticketPriorities } from "../../Components/TicketPriorityBadge/ticketPriorities.ts";
 import styles from "./CreateTicketPage.module.css";
 
-const priorities = [
-  ["P0_BLOCKER", "Блокирующий", "vertical_align_top"],
-  ["P1_CRITICAL", "Критический", "expand_less"],
-  ["P2_HIGH", "Высокий", "remove"],
-  ["P3_MEDIUM", "Средний", "expand_more"],
-  ["P4_LOW", "Низкий", "vertical_align_bottom"],
-] as const;
+const priorities = Object.keys(ticketPriorities) as TicketPriority[];
 
 interface TicketPriorityPickerProps {
   priority: TicketPriority;
@@ -23,7 +19,7 @@ export default function TicketPriorityPicker({
       <div className={styles.row}>
         <h2 id="ticket-priority">ПРИОРИТЕТ</h2>
       </div>
-      {priorities.map(([value, name, icon], index) => (
+      {priorities.map((value) => (
         <label key={value} className={styles.priority}>
           <input
             type="radio"
@@ -32,13 +28,8 @@ export default function TicketPriorityPicker({
             checked={priority === value}
             onChange={() => onChange(value)}
           />
-          <span>{name}</span>
-          <span className={styles.badge} data-priority={index}>
-            <span className="material-symbols-outlined" aria-hidden="true">
-              {icon}
-            </span>
-            P{index}
-          </span>
+          <span>{ticketPriorities[value].label}</span>
+          <TicketPriorityBadge priority={value} />
         </label>
       ))}
     </section>

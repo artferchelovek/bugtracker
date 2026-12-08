@@ -1,5 +1,6 @@
 .labelContainer {
-    cursor: pointer ;
+    cursor: pointer;
+    border: 0;
     background: var(--md-sys-color-primary-container);
     color: var(--md-sys-color-on-primary-container);
     font: var(--md-sys-typescale-body-small);
@@ -7,6 +8,11 @@
     width: fit-content;
     height: fit-content;
     border-radius: 5px;
+
+    &:disabled {
+        cursor: default;
+        opacity: 0.6;
+    }
 
     &.active {
         background: var(--md-sys-color-primary);

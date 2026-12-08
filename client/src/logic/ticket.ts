@@ -1,8 +1,95 @@
 import { api } from "./api.ts";
 import type { ProjectDetails } from "./project.ts";
+import type { TicketComment } from "./ticketComments.ts";
 
 export type TicketPriority =
   "P0_BLOCKER" | "P1_CRITICAL" | "P2_HIGH" | "P3_MEDIUM" | "P4_LOW";
+
+export type TicketStatus =
+  | "OPEN"
+  | "IN_PROGRESS"
+  | "READY_FOR_TEST"
+  | "REJECTED"
+  | "REOPENED"
+  | "CLOSED"
+  | "DRAFT";
+
+export type TicketRejectionReason =
+  | "NOT_A_BUG"
+  | "CANNOT_REPRODUCE"
+  | "DUPLICATE"
+  | "OUT_OF_SCOPE";
+
+export interface TicketListItem {
+  id: string;
+  title: string;
+  steps_to_reproduce: string;
+  status: TicketStatus;
+  priority: TicketPriority;
+  deadline: string | null;
+  rejection_reason: TicketRejectionReason | null;
+  status_reason_text: string | null;
+  software_id: string;
+  component_id: string;
+  component_name: string;
+  environment_id: string;
+  environment_name: string;
+  found_in_release_id: string;
+  found_in_release_tag: string;
+  fixed_in_release_id: string | null;
+  fixed_in_release_tag: string | null;
+  reporter_id: string;
+  reporter_name: string;
+  assignee_id: string | null;
+  assignee_name: string | null;
+  latest_fix_url: string | null;
+  latest_verified_env_name: string | null;
+  created_at: string;
+  updated_at: string;
+  fixes_count: number;
+  comments_count: number;
+  attachments_count: number;
+}
+
+export interface TicketListFilters {
+  status?: TicketStatus;
+  assigned_to_me?: boolean;
+  created_by_me?: boolean;
+  search?: string;
+}
+
+export interface TicketAttachment {
+  id: string;
+  file_name: string;
+  file_size: number;
+}
+
+export interface TicketHistoryEntry {
+  id: string;
+  changed_by_id: string | null;
+  changed_by_name: string | null;
+  field_changed: string;
+  old_value: string | null;
+  new_value: string | null;
+  changed_at: string;
+}
+
+export interface TicketDetails extends Omit<
+  TicketListItem,
+  "latest_fix_url" | "latest_verified_env_name" | "fixes_count" | "comments_count" | "attachments_count"
+> {
+  description: string;
+  software_name: string;
+  fixes: {
+    id: string;
+    developer_id: string;
+    developer_name: string;
+    mr_commit_url: string;
+  }[];
+  history: TicketHistoryEntry[];
+  attachments: TicketAttachment[];
+  comments: TicketComment[];
+}
 
 export interface TicketInput {
   title: string;
@@ -16,6 +103,8 @@ export interface TicketInput {
   assignee_id: string | null;
   is_draft: boolean;
 }
+
+export type TicketUpdate = Omit<TicketInput, "is_draft">;
 
 export type TicketOptions = Pick<
   ProjectDetails,
@@ -46,6 +135,41 @@ export const ticket = {
     );
   },
   async publish(projectId: string, ticketId: string) {
-    await api.post(`/software/${projectId}/tickets/${ticketId}/publish`);
+    const response = await api.post<TicketDetails>(
+      `/software/${projectId}/tickets/${ticketId}/publish`,
+    );
+    return response.data;
+  },
+  async getAll(
+    projectId: string,
+    params?: TicketListFilters,
+    signal?: AbortSignal,
+  ) {
+    const response = await api.get<TicketListItem[]>(
+      `/software/${projectId}/tickets`,
+      { params, signal },
+    );
+    return response.data;
+  },
+  async getById(projectId: string, ticketId: string, signal: AbortSignal) {
+    const response = await api.get<TicketDetails>(
+      `/software/${projectId}/tickets/${ticketId}`,
+      { signal },
+    );
+    return response.data;
+  },
+  async update(projectId: string, ticketId: string, input: TicketUpdate) {
+    const response = await api.put<TicketDetails>(
+      `/software/${projectId}/tickets/${ticketId}`,
+      input,
+    );
+    return response.data;
+  },
+  async getAttachment(projectId: string, ticketId: string, attachmentId: string, signal?: AbortSignal) {
+    const response = await api.get<Blob>(
+      `/software/${projectId}/tickets/${ticketId}/attachments/${attachmentId}`,
+      { responseType: "blob", signal },
+    );
+    return response.data;
   },
 };

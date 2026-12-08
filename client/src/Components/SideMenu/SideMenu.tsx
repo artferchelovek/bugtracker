@@ -1,5 +1,5 @@
 import styles from "./SideMenu.module.css";
-import { useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import type { User } from "../../logic/auth.ts";
 
 interface SideMenuProps {
@@ -10,12 +10,26 @@ export default function SideMenu({ type = "Developer" }: SideMenuProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const path = location.pathname.split("/").reverse()[0];
+  const isProjectPage = location.pathname === "/";
+  const projectLink = (
+    <Link
+      to="/"
+      className={`${styles.menuLabel} ${isProjectPage ? styles.active : ""}`}
+      aria-current={isProjectPage ? "page" : undefined}
+    >
+      <span className="material-symbols-outlined" aria-hidden="true">
+        folder
+      </span>
+      Проект
+    </Link>
+  );
 
   if (type === "Developer") {
     return (
       <div className={styles.sideMenu}>
         <div className={styles.menu}>
           <p className={styles.menuTitle}>ЗАДАЧИ РАЗРАБОТЧИКА</p>
+          {projectLink}
 
           <p
             className={`${styles.menuLabel} ${path === "tickets" ? styles.active : ""}`}
@@ -51,6 +65,7 @@ export default function SideMenu({ type = "Developer" }: SideMenuProps) {
       <div className={styles.sideMenu}>
         <div className={styles.menu}>
           <p className={styles.menuTitle}>РАБОТА С ДЕФЕКТАМИ</p>
+          {projectLink}
 
           <p
             className={`${styles.menuLabel} ${path === "add" ? styles.active : ""}`}

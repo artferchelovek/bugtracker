@@ -1,23 +1,20 @@
-import { useId, useState, type ComponentProps, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { isAxiosError } from "axios";
 import Button from "../../../Components/Button/Button.tsx";
 import Modal from "../../../Components/Modal/Modal.tsx";
-import ProjectCards from "./ProjectCards.tsx";
 import styles from "./TesterPage.module.css";
 
-type ProjectItemsSectionProps = Omit<
-  ComponentProps<typeof ProjectCards>,
-  "onAdd"
-> & {
+type ProjectItemAddButtonProps = {
+  addLabel: string;
   fieldLabel: string;
-  saveItem?: (value: string) => Promise<void>;
+  saveItem: (value: string) => Promise<void>;
 };
 
-export default function ProjectItemsSection({
+export default function ProjectItemAddButton({
+  addLabel,
   fieldLabel,
   saveItem,
-  ...cards
-}: ProjectItemsSectionProps) {
+}: ProjectItemAddButtonProps) {
   const inputId = useId();
   const [isOpen, setIsOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -25,7 +22,7 @@ export default function ProjectItemsSection({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSaving || !saveItem) return;
+    if (isSaving) return;
 
     const value = String(
       new FormData(event.currentTarget).get("value") ?? "",
@@ -41,11 +38,16 @@ export default function ProjectItemsSection({
       await saveItem(value);
       setIsOpen(false);
     } catch (error) {
-      const problem = isAxiosError<{ detail?: string; title?: string }>(error)
+      const problem = isAxiosError<{
+        detail?: string;
+        message?: string;
+        title?: string;
+      }>(error)
         ? error.response?.data
         : undefined;
       setError(
         problem?.detail ||
+          problem?.message ||
           problem?.title ||
           "Не удалось добавить. Попробуй ещё раз.",
       );
@@ -56,20 +58,18 @@ export default function ProjectItemsSection({
 
   return (
     <>
-      <ProjectCards
-        {...cards}
-        onAdd={
-          saveItem
-            ? () => {
-                setError("");
-                setIsOpen(true);
-              }
-            : undefined
-        }
-      />
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setError("");
+          setIsOpen(true);
+        }}
+      >
+        {addLabel}
+      </Button>
       {isOpen && (
         <Modal
-          title={cards.addLabel}
+          title={addLabel}
           onClose={() => setIsOpen(false)}
           onCancel={(event) => {
             if (isSaving) event.preventDefault();

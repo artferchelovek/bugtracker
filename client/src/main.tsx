@@ -12,6 +12,7 @@ import AuthProvider from "./logic/AuthProvider.tsx";
 import AdminRouteGuard from "./logic/AdminRouteGuard.tsx";
 import AdminPage from "./Pages/AdminPage/AdminPage.tsx";
 import CreateTicketPage from "./Pages/CreateTicketPage/CreateTicketPage.tsx";
+import TicketDetailsPage from "./Pages/TicketDetailsPage/TicketDetailsPage.tsx";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -27,6 +28,10 @@ createRoot(document.getElementById("root")!).render(
               <Route path={"/tickets"}>
                 <Route index element={<TicketsPage />} />
                 <Route path={"add"} element={<CreateTicketPage />} />
+                <Route
+                  path=":projectId/:ticketId"
+                  element={<TicketDetailsPage />}
+                />
               </Route>
             </Route>
             <Route element={<ProtectedRoute adminOnly />}>
