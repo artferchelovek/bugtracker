@@ -1,149 +1,180 @@
-import styles from "./TesterPage.module.css";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
+import Button from "../../../Components/Button/Button.tsx";
 import { project, type ProjectDetails } from "../../../logic/project.ts";
-import { useAuth } from "../../../logic/authContext.ts";
-import ProjectCards from "./ProjectCards.tsx";
-import ProjectItemsSection from "./ProjectItemsSection.tsx";
 import AddDevelopersModal from "./AddDevelopersModal.tsx";
+import ProjectCards from "./ProjectCards.tsx";
+import ProjectDirectory from "./ProjectDirectory.tsx";
+import ProjectItemAddButton from "./ProjectItemAddButton.tsx";
+import {
+  projectSections,
+  sectionOrder,
+  type ProjectSection,
+} from "./projectSections.ts";
+import styles from "./TesterPage.module.css";
 
-export default function TesterPage() {
-  const { user } = useAuth();
+export default function TesterPage({
+  projectId,
+  userId,
+}: {
+  projectId: string | null;
+  userId: string;
+}) {
+  const [params] = useSearchParams();
+  const section = sectionOrder.find((item) => item === params.get("section"));
   const [selectedProject, setSelectedProject] = useState<ProjectDetails | null>(
     null,
   );
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [isAddDevelopersOpen, setIsAddDevelopersOpen] = useState(false);
 
   useEffect(() => {
-    const getProject = async () => {
-      try {
-        const projectId = localStorage.getItem("selectedProject");
-        if (!projectId) throw new Error("Project not found.");
-        const response = await project.getProjectById(projectId);
-        setSelectedProject(response);
-      } catch (e) {
-        console.error(e);
-      }
-    };
+    if (!projectId) return;
 
-    getProject();
-  }, []);
+    const controller = new AbortController();
+    project
+      .getProjectById(projectId, controller.signal)
+      .then((details) => {
+        if (!controller.signal.aborted) setSelectedProject(details);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadError(true);
+      });
+    return () => controller.abort();
+  }, [projectId, loadAttempt]);
 
-  if (!selectedProject) {
+  if (!projectId || !selectedProject) {
     return (
-      <div className={styles.testerContainer}>
-        <p className={styles.projectName}>пусто</p>
-      </div>
+      <main className={styles.projectPage}>
+        <section className={styles.card}>
+          <h1>Проект</h1>
+          {!projectId ? (
+            <p>
+              Выберите проект в шапке, чтобы увидеть его команду и параметры.
+            </p>
+          ) : loadError ? (
+            <>
+              <p role="alert">Не удалось загрузить проект.</p>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setLoadError(false);
+                  setLoadAttempt((attempt) => attempt + 1);
+                }}
+              >
+                Повторить
+              </Button>
+            </>
+          ) : (
+            <p role="status">Загрузка проекта…</p>
+          )}
+        </section>
+      </main>
     );
   }
 
-  const projectId = selectedProject.id;
-  const canEdit = user?.id === selectedProject.owner_id;
+  const details = selectedProject;
+  const canEdit = userId === details.owner_id;
+
+  function append<K extends Exclude<ProjectSection, "developers">>(
+    key: K,
+    entry: ProjectDetails[K][number],
+  ) {
+    setSelectedProject((current) =>
+      current?.id === details.id
+        ? { ...current, [key]: [...current[key], entry] }
+        : current,
+    );
+  }
+
+  const saves = {
+    components: async (name: string) =>
+      append("components", await project.addComponent(details.id, name)),
+    environments: async (name: string) =>
+      append("environments", await project.addEnvironment(details.id, name)),
+    releases: async (name: string) =>
+      append("releases", await project.addRelease(details.id, name)),
+  };
+
+  function renderAdd(view: ProjectSection) {
+    if (!canEdit) return null;
+    if (view === "developers") {
+      return (
+        <Button
+          variant="secondary"
+          onClick={() => setIsAddDevelopersOpen(true)}
+        >
+          {projectSections.developers.add}
+        </Button>
+      );
+    }
+    const { add, field } = projectSections[view];
+    return (
+      <ProjectItemAddButton
+        addLabel={add}
+        fieldLabel={field}
+        saveItem={saves[view]}
+      />
+    );
+  }
 
   return (
-    <div className={styles.testerContainer}>
-      <div className={styles.projectHeader}>
-        <p className={styles.projectName}>{selectedProject.name}</p>
-        <p>лялялял</p>
-      </div>
-      <ProjectCards
-        title="Разработчики"
-        icon="account_circle"
-        items={selectedProject.developers.map((developer) => ({
-          id: developer.id,
-          label: developer.full_name,
-          description: developer.role,
-        }))}
-        addLabel="Добавить разработчика"
-        onAdd={() => setIsAddDevelopersOpen(true)}
-      />
-      <ProjectItemsSection
-        title="Компоненты"
-        icon="widgets"
-        items={selectedProject.components.map(({ id, name }) => ({
-          id,
-          label: name,
-        }))}
-        addLabel="Добавить компонент"
-        fieldLabel="Название компонента"
-        saveItem={
-          canEdit
-            ? async (name) => {
-                const component = await project.addComponent(projectId, name);
-                setSelectedProject((current) =>
-                  current?.id === projectId
-                    ? {
-                        ...current,
-                        components: [...current.components, component],
-                      }
-                    : current,
-                );
-              }
-            : undefined
-        }
-      />
-      <ProjectItemsSection
-        title="Окружения"
-        icon="dns"
-        items={selectedProject.environments.map(({ id, name }) => ({
-          id,
-          label: name,
-        }))}
-        addLabel="Добавить окружение"
-        fieldLabel="Название окружения"
-        saveItem={
-          canEdit
-            ? async (name) => {
-                const environment = await project.addEnvironment(
-                  projectId,
-                  name,
-                );
-                setSelectedProject((current) =>
-                  current?.id === projectId
-                    ? {
-                        ...current,
-                        environments: [...current.environments, environment],
-                      }
-                    : current,
-                );
-              }
-            : undefined
-        }
-      />
-      <ProjectItemsSection
-        title="Релизы"
-        icon="rocket_launch"
-        items={selectedProject.releases.map((release) => ({
-          id: release.id,
-          label: release.version_tag,
-          description: release.is_released ? "Выпущен" : "Не выпущен",
-        }))}
-        addLabel="Добавить релиз"
-        fieldLabel="Тег версии"
-        saveItem={
-          canEdit
-            ? async (versionTag) => {
-                const release = await project.addRelease(projectId, versionTag);
-                setSelectedProject((current) =>
-                  current?.id === projectId
-                    ? { ...current, releases: [...current.releases, release] }
-                    : current,
-                );
-              }
-            : undefined
-        }
-      />
+    <main className={styles.projectPage}>
+      <h1>{details.name}</h1>
+      {section ? (
+        <ProjectDirectory
+          key={section}
+          section={section}
+          entries={details[section]}
+          actions={renderAdd(section)}
+        />
+      ) : (
+        <div className={styles.columns}>
+          <div className={styles.stack}>
+            {sectionOrder.map((view) => (
+              <ProjectCards
+                key={view}
+                section={view}
+                entries={details[view]}
+                actions={renderAdd(view)}
+              />
+            ))}
+          </div>
+          <aside
+            className={`${styles.card} ${styles.metadata}`}
+            aria-labelledby="project-metadata-title"
+          >
+            <h2 id="project-metadata-title">О проекте</h2>
+            <dl>
+              <div>
+                <dt>Владелец</dt>
+                <dd>{details.owner_name || "—"}</dd>
+              </div>
+              <div>
+                <dt>Технологический стек</dt>
+                <dd>{details.tech_stack || "—"}</dd>
+              </div>
+              <div>
+                <dt>Контактная почта</dt>
+                <dd>{details.contact_email || "—"}</dd>
+              </div>
+            </dl>
+          </aside>
+        </div>
+      )}
       {isAddDevelopersOpen && (
         <AddDevelopersModal
-          selectedProject={selectedProject}
+          selectedProject={details}
           onClose={() => setIsAddDevelopersOpen(false)}
           onSaved={(developers) => {
             setSelectedProject((current) =>
-              current?.id === projectId ? { ...current, developers } : current,
+              current?.id === details.id ? { ...current, developers } : current,
             );
             setIsAddDevelopersOpen(false);
           }}
         />
       )}
-    </div>
+    </main>
   );
 }

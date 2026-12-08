@@ -117,9 +117,9 @@ export const project = {
       });
   },
 
-  getProjectById: async (id: string) => {
+  getProjectById: async (id: string, signal?: AbortSignal) => {
     return await api
-      .get<ProjectDetails>(`/software/${id}`)
+      .get<ProjectDetails>(`/software/${id}`, { signal })
       .then((res) => res.data);
   },
 };
