@@ -120,6 +120,7 @@ builder.Services.AddScoped<IAuthRepository, AuthRepository>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<GitHubProjectService>();
 builder.Services.AddScoped<GitHubProjectAccessFilter>();
+builder.Services.AddScoped<ProjectMembershipFilter>();
 builder.Services.AddHttpClient<GitHubLinkService>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(15);

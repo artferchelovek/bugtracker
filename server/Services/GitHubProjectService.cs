@@ -15,6 +15,9 @@ namespace server.Services
         private static readonly Regex PullPath = new(
             @"^/(?<owner>[a-zA-Z0-9-]+)/(?<repo>[a-zA-Z0-9_.-]+)/pull/(?<number>[0-9]+)/?$",
             RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+        private static readonly Regex CommitPath = new(
+            @"^/(?<owner>[a-zA-Z0-9-]+)/(?<repo>[a-zA-Z0-9_.-]+)/commit/(?<sha>[a-fA-F0-9]{7,40})/?$",
+            RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
         private readonly AppDbContext _db;
         private readonly GitHubLinkService _github;
         private readonly GitHubLinkSettings? _settings;
@@ -246,6 +249,20 @@ namespace server.Services
 
             if (match == null && !number.HasValue)
             {
+                if (repositoryId is long linkedId)
+                {
+                    var commit = ParseGitHubUrl(url, CommitPath)
+                        ?? throw new ArgumentException("Для этого проекта укажи ссылку на GitHub PR или коммит.");
+                    var linkedRepo = await GetVisibleRepositoryAsync(linkedId, userId, ct)
+                        ?? throw new UnauthorizedAccessException("Нет доступа к GitHub-репозиторию.");
+                    if (!MatchesRepository(commit, linkedRepo))
+                    {
+                        throw new ArgumentException("Коммит должен относиться к репозиторию текущего проекта.");
+                    }
+
+                    return ($"https://github.com/{RepositoryPath(linkedRepo)}/commit/{commit.Groups["sha"].Value}", null);
+                }
+
                 if (url.Length == 0 || IsMalformedGitHubPullUrl(url))
                 {
                     throw new ArgumentException("Укажи корректную ссылку на PR или коммит.");
@@ -280,8 +297,7 @@ namespace server.Services
 
             var repo = await GetVisibleRepositoryAsync(repositoryId.Value, userId, ct)
                 ?? throw new UnauthorizedAccessException("Нет доступа к GitHub-репозиторию.");
-            if (match != null && !string.Equals(
-                $"{match.Groups["owner"].Value}/{match.Groups["repo"].Value}", repo.FullName, StringComparison.OrdinalIgnoreCase))
+            if (match != null && !MatchesRepository(match, repo))
             {
                 throw new ArgumentException("PR должен относиться к репозиторию текущего проекта.");
             }
@@ -369,7 +385,15 @@ namespace server.Services
             return string.Join('/', repository.FullName.Split('/').Select(Uri.EscapeDataString));
         }
 
-        private static Match? ParsePullUrl(string url)
+        private static bool MatchesRepository(Match match, GitHubRepositoryDto repository)
+        {
+            return string.Equals($"{match.Groups["owner"].Value}/{match.Groups["repo"].Value}",
+                repository.FullName, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static Match? ParsePullUrl(string url) => ParseGitHubUrl(url, PullPath);
+
+        private static Match? ParseGitHubUrl(string url, Regex path)
         {
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
                 || uri.Scheme != Uri.UriSchemeHttps || !uri.IsDefaultPort || uri.UserInfo.Length != 0
@@ -378,7 +402,7 @@ namespace server.Services
                 return null;
             }
 
-            var match = PullPath.Match(uri.AbsolutePath);
+            var match = path.Match(uri.AbsolutePath);
             return match.Success ? match : null;
         }
 
