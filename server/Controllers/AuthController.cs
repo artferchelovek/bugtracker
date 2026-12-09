@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using System.Threading.RateLimiting;
 using server.DTOs;
 using server.Services;
 
@@ -14,15 +13,12 @@ namespace server.Controllers
         private readonly IAuthService _authService;
         private readonly EmailAccountService _emailAccounts;
         private readonly PasswordResetQueue _passwordResetQueue;
-        private readonly LoginAttemptLimiter _loginAttempts;
 
-        public AuthController(IAuthService authService, EmailAccountService emailAccounts, PasswordResetQueue passwordResetQueue,
-            LoginAttemptLimiter loginAttempts)
+        public AuthController(IAuthService authService, EmailAccountService emailAccounts, PasswordResetQueue passwordResetQueue)
         {
             _authService = authService;
             _emailAccounts = emailAccounts;
             _passwordResetQueue = passwordResetQueue;
-            _loginAttempts = loginAttempts;
         }
 
         [HttpPost("complete-registration")]
@@ -77,25 +73,14 @@ namespace server.Controllers
         }
 
         [HttpPost("login")]
-        [EnableRateLimiting("login-ip")]
         [ProducesResponseType(typeof(LoginResponseDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
         public async Task<IActionResult> LoginAsync([FromBody] LoginDto? dto)
         {
             if (dto == null || !ModelState.IsValid)
             {
                 return BadRequest();
-            }
-
-            using var attempt = _loginAttempts.Acquire(dto.Login);
-            if (!attempt.IsAcquired)
-            {
-                Response.Headers.RetryAfter = attempt.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter)
-                    ? Math.Ceiling(retryAfter.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    : "60";
-                return StatusCode(StatusCodes.Status429TooManyRequests, new { Code = "login_rate_limited" });
             }
 
             var response = await _authService.LoginAsync(dto);

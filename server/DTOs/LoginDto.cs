@@ -5,7 +5,6 @@ namespace server.DTOs
     public class LoginDto
     {
         [Required]
-        [MaxLength(100)]
         public string Login { get; set; } = string.Empty;
 
         [Required]
