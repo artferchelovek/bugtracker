@@ -1,17 +1,43 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { isAxiosError } from "axios";
 import { useNavigate } from "react-router";
 import Button from "../../Components/Button/Button.tsx";
 import Header from "../../Components/Header/Header.tsx";
 import Modal from "../../Components/Modal/Modal.tsx";
 import { accountErrorMessage } from "../../logic/accountError.ts";
-import { admin, roleLabels } from "../../logic/admin.ts";
+import { admin, roleLabels, type UserUpdate } from "../../logic/admin.ts";
 import type { User } from "../../logic/auth.ts";
 import { useAuth } from "../../logic/authContext.ts";
 import fields from "../AuthPage/AuthPage.module.css";
 import { InviteUserForm, ManualUserForm } from "./AdminUserForms.tsx";
 import styles from "./AdminPage.module.css";
 
-function PositionEditor({
+const editableFields = [
+  {
+    name: "full_name",
+    label: "ФИО",
+    minLength: 2,
+    maxLength: 200,
+    type: "text",
+  },
+  { name: "login", label: "Логин", minLength: 3, maxLength: 100, type: "text" },
+  {
+    name: "email",
+    label: "Email",
+    minLength: undefined,
+    maxLength: 200,
+    type: "email",
+  },
+  {
+    name: "position",
+    label: "Должность",
+    minLength: undefined,
+    maxLength: 150,
+    type: "text",
+  },
+] as const;
+
+function UserEditor({
   user,
   onClose,
   onUpdated,
@@ -20,10 +46,20 @@ function PositionEditor({
   onClose: () => void;
   onUpdated: (user: User) => void;
 }) {
-  const [position, setPosition] = useState(user.position ?? "");
+  const [draft, setDraft] = useState(() => ({
+    full_name: user.full_name ?? "",
+    login: user.login ?? "",
+    email: user.email ?? "",
+    position: user.position ?? "",
+  }));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const changed = position.trim() !== (user.position ?? "");
+  const changes: UserUpdate = {};
+  for (const { name } of editableFields) {
+    const value = draft[name].trim();
+    if (value !== (user[name] ?? "").trim()) changes[name] = value;
+  }
+  const changed = Object.keys(changes).length > 0;
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,32 +67,52 @@ function PositionEditor({
     setPending(true);
     setError("");
     try {
-      onUpdated(await admin.updatePosition(user.id, position.trim()));
+      onUpdated(await admin.updateUser(user.id, changes));
     } catch (error) {
-      setError(accountErrorMessage(error, "Не удалось сохранить должность."));
+      const message = isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message
+        : undefined;
+      setError(
+        accountErrorMessage(
+          error,
+          message || "Не удалось сохранить пользователя.",
+        ),
+      );
       setPending(false);
     }
   }
 
   return (
     <Modal
-      title="Изменить должность"
+      title="Редактировать пользователя"
       onClose={onClose}
       onCancel={(event) => {
         if (pending) event.preventDefault();
       }}
     >
       <form className={fields.stack} onSubmit={save}>
-        <p>{user.full_name}</p>
-        <div className={fields.field}>
-          <label htmlFor="edit-position">Должность</label>
-          <input
-            id="edit-position"
-            value={position}
-            onChange={(event) => setPosition(event.target.value)}
-            maxLength={150}
-          />
-        </div>
+        {editableFields.map(({ name, label, type, maxLength, minLength }) => (
+          <label className={fields.field} key={name}>
+            {label}
+            <input
+              name={name}
+              value={draft[name]}
+              onChange={(event) =>
+                setDraft({ ...draft, [name]: event.target.value })
+              }
+              type={type}
+              maxLength={maxLength}
+              minLength={minLength}
+              required={
+                name === "full_name" ||
+                name === "login" ||
+                (name === "email" && Boolean(user.email))
+              }
+              autoComplete="off"
+              disabled={pending}
+            />
+          </label>
+        ))}
         {error && (
           <p className={fields.error} role="alert">
             {error}
@@ -76,7 +132,7 @@ function PositionEditor({
 }
 
 export default function AdminPage() {
-  const { signOut } = useAuth();
+  const { user: currentUser, signOut, refreshUser } = useAuth();
   const navigate = useNavigate();
   const [users, setUsers] = useState<User[]>();
   const [loadError, setLoadError] = useState(false);
@@ -162,7 +218,7 @@ export default function AdminPage() {
                             className={styles.editLink}
                             type="button"
                             onClick={() => setEditingUser(user)}
-                            aria-label={`Изменить должность: ${user.full_name}`}
+                            aria-label={`Редактировать пользователя: ${user.full_name}`}
                           >
                             Изменить
                           </button>
@@ -188,9 +244,9 @@ export default function AdminPage() {
                         className={styles.editLink}
                         type="button"
                         onClick={() => setEditingUser(user)}
-                        aria-label={`Изменить должность: ${user.full_name}`}
+                        aria-label={`Редактировать пользователя: ${user.full_name}`}
                       >
-                        Изменить должность
+                        Редактировать
                       </button>
                     </li>
                   ))}
@@ -213,7 +269,8 @@ export default function AdminPage() {
         </div>
       </main>
       {editingUser && (
-        <PositionEditor
+        <UserEditor
+          key={editingUser.id}
           user={editingUser}
           onClose={() => setEditingUser(undefined)}
           onUpdated={(user) => {
@@ -221,6 +278,8 @@ export default function AdminPage() {
               current?.map((row) => (row.id === user.id ? user : row)),
             );
             setEditingUser(undefined);
+            if (user.id === currentUser?.id)
+              void refreshUser().catch(() => undefined);
           }}
         />
       )}
