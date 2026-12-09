@@ -1,53 +1,80 @@
-import styles from "./AuthPage.module.css";
+import { useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router";
 import Button from "../../Components/Button/Button.tsx";
-import { useState } from "react";
-import { useNavigate } from "react-router";
 import { useAuth } from "../../logic/authContext.ts";
 import { isAdmin } from "../../logic/auth.ts";
+import { accountErrorMessage } from "../../logic/accountError.ts";
+import AccountLayout from "./AccountLayout.tsx";
+import styles from "./AuthPage.module.css";
 
 export default function AuthPage() {
   const navigate = useNavigate();
   const { signIn } = useAuth();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
 
-  const [login, setLogin] = useState("");
-  const [password, setPassword] = useState("");
+  async function handleLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const fields = new FormData(event.currentTarget);
+    setPending(true);
+    setError("");
 
-  const handleLogin = async () => {
     try {
-      const user = await signIn(login, password);
+      const user = await signIn(
+        String(fields.get("login")).trim(),
+        String(fields.get("password")),
+      );
       navigate(isAdmin(user) ? "/admin" : "/", { replace: true });
     } catch (error) {
-      console.log(error);
+      setError(
+        accountErrorMessage(
+          error,
+          "Не удалось войти. Проверьте логин и пароль.",
+        ),
+      );
+    } finally {
+      setPending(false);
     }
-  };
+  }
 
   return (
-    <div className={styles.authContainer}>
-      <form className={styles.auth}>
-        <div className={styles.authInputBlock}>
-          <p>Имя пользователя</p>
+    <AccountLayout title="Вход">
+      <form className={styles.stack} onSubmit={handleLogin}>
+        <div className={styles.field}>
+          <label htmlFor="login">Имя пользователя</label>
           <input
-            value={login}
-            onChange={(e) => setLogin(e.target.value)}
-            type="text"
+            id="login"
+            name="login"
+            autoComplete="username"
             placeholder="ivanov"
+            required
           />
         </div>
-
-        <div className={styles.authInputBlock}>
-          <p>Пароль</p>
+        <div className={styles.field}>
+          <label htmlFor="password">Пароль</label>
           <input
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            id="password"
+            name="password"
             type="password"
-            placeholder="********"
+            autoComplete="current-password"
+            required
           />
         </div>
-
-        <Button onClick={handleLogin} variant="primary" font="header">
-          Войти
+        {error && (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        )}
+        <Button type="submit" disabled={pending}>
+          {pending ? "Входим…" : "Войти"}
         </Button>
       </form>
-    </div>
+      <p className={styles.footer}>
+        <Link className={styles.link} to="/forgot-password">
+          Забыли пароль?
+        </Link>
+      </p>
+    </AccountLayout>
   );
 }

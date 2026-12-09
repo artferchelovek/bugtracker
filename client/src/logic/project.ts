@@ -8,6 +8,7 @@ interface ProjectBase {
   tech_stack: string | null;
   owner_id: string;
   owner_name: string;
+  owner_login?: string | null;
   is_in_my_list: boolean;
   open_tickets_count: number;
 }

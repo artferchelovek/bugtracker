@@ -1,149 +1,203 @@
-import styles from "./AdminPage.module.css";
-import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
-import type { User } from "../../logic/auth.ts";
-import { admin } from "../../logic/admin.ts";
-import type { ICreateUserForm } from "../../logic/admin.ts";
-import Button from "../../Components/Button/Button.tsx";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
+import Button from "../../Components/Button/Button.tsx";
+import Header from "../../Components/Header/Header.tsx";
+import Modal from "../../Components/Modal/Modal.tsx";
+import { accountErrorMessage } from "../../logic/accountError.ts";
+import { admin, roleLabels } from "../../logic/admin.ts";
+import type { User } from "../../logic/auth.ts";
 import { useAuth } from "../../logic/authContext.ts";
+import fields from "../AuthPage/AuthPage.module.css";
+import { InviteUserForm, ManualUserForm } from "./AdminUserForms.tsx";
+import styles from "./AdminPage.module.css";
 
-const emptyForm: ICreateUserForm = {
-  full_name: "",
-  login: "",
-  password: "",
-  role: "",
-};
+function PositionEditor({
+  user,
+  onClose,
+  onUpdated,
+}: {
+  user: User;
+  onClose: () => void;
+  onUpdated: (user: User) => void;
+}) {
+  const [position, setPosition] = useState(user.position ?? "");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const changed = position.trim() !== (user.position ?? "");
 
-// страница временная, для тестов, юай юикс появится позже
-export default function AdminPage() {
-  const navigate = useNavigate();
-  const { signOut } = useAuth();
-  const [users, setUsers] = useState<User[]>([]);
-  const [formData, setFormData] = useState<ICreateUserForm>(emptyForm);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        const response = await admin.getUsers();
-        setUsers(response.data);
-      } catch (e) {
-        console.log(e);
-      }
-    };
-
-    fetchUsers();
-  }, []);
-
-  const registerUser = async (event: FormEvent<HTMLFormElement>) => {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setIsSubmitting(true);
-
+    if (pending || !changed) return;
+    setPending(true);
+    setError("");
     try {
-      await admin.createUser(formData);
-      setFormData(emptyForm);
-
-      try {
-        const response = await admin.getUsers();
-        setUsers(response.data);
-      } catch (error) {
-        console.error(error);
-      }
+      onUpdated(await admin.updatePosition(user.id, position.trim()));
     } catch (error) {
-      console.error(error);
-    } finally {
-      setIsSubmitting(false);
+      setError(accountErrorMessage(error, "Не удалось сохранить должность."));
+      setPending(false);
     }
-  };
+  }
 
   return (
-    <div className={styles.adminContainer}>
-      <div className={styles.usersList}>
-        <p>Пользователи</p>
-        {users.map((user) => (
-          <div key={user.id} className={styles.user}>
-            <p>
-              {user.full_name} {user.role}
-            </p>
-            <p>{user.login}</p>
-          </div>
-        ))}
-      </div>
-
-      <form className={styles.createUser} onSubmit={registerUser}>
-        <Button
-          font="body"
-          onClick={() => {
-            signOut();
-            navigate("/login", { replace: true });
-          }}
-        >
-          Выйти из аккаунта
-        </Button>
-        <p>Создать пользователя</p>
-
-        <div className={styles.userField}>
-          <label htmlFor="full_name">Фамилия Имя</label>
+    <Modal
+      title="Изменить должность"
+      onClose={onClose}
+      onCancel={(event) => {
+        if (pending) event.preventDefault();
+      }}
+    >
+      <form className={fields.stack} onSubmit={save}>
+        <p>{user.full_name}</p>
+        <div className={fields.field}>
+          <label htmlFor="edit-position">Должность</label>
           <input
-            id="full_name"
-            type="text"
-            required
-            value={formData.full_name}
-            onChange={(event) =>
-              setFormData({ ...formData, full_name: event.target.value })
-            }
+            id="edit-position"
+            value={position}
+            onChange={(event) => setPosition(event.target.value)}
+            maxLength={150}
           />
         </div>
-
-        <div className={styles.userField}>
-          <label htmlFor="login">Логин</label>
-          <input
-            id="login"
-            type="text"
-            required
-            value={formData.login}
-            onChange={(event) =>
-              setFormData({ ...formData, login: event.target.value })
-            }
-          />
+        {error && (
+          <p className={fields.error} role="alert">
+            {error}
+          </p>
+        )}
+        <div className={styles.actions}>
+          <Button type="submit" disabled={pending || !changed}>
+            {pending ? "Сохраняем…" : "Сохранить"}
+          </Button>
+          <Button variant="secondary" onClick={onClose} disabled={pending}>
+            Отменить
+          </Button>
         </div>
-
-        <div className={styles.userField}>
-          <label htmlFor="password">Пароль</label>
-          <input
-            id="password"
-            type="password"
-            required
-            value={formData.password}
-            onChange={(event) =>
-              setFormData({ ...formData, password: event.target.value })
-            }
-          />
-        </div>
-
-        <div className={styles.userField}>
-          <label htmlFor="role">Роль</label>
-          <select
-            id="role"
-            required
-            value={formData.role}
-            onChange={(event) =>
-              setFormData({ ...formData, role: event.target.value })
-            }
-          >
-            <option value="" disabled>
-              Выберите роль
-            </option>
-            <option value="Developer">Developer</option>
-            <option value="Tester">Tester</option>
-          </select>
-        </div>
-
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? "Создание..." : "Создать пользователя"}
-        </Button>
       </form>
+    </Modal>
+  );
+}
+
+export default function AdminPage() {
+  const { signOut } = useAuth();
+  const navigate = useNavigate();
+  const [users, setUsers] = useState<User[]>();
+  const [loadError, setLoadError] = useState(false);
+  const [editingUser, setEditingUser] = useState<User>();
+
+  useEffect(() => {
+    let active = true;
+    void admin.getUsers().then(
+      ({ data }) => {
+        if (!active) return;
+        setUsers((current) =>
+          current
+            ? [
+                ...data.filter(
+                  (row) => !current.some(({ id }) => id === row.id),
+                ),
+                ...current,
+              ]
+            : data,
+        );
+      },
+      () => {
+        if (active) setLoadError(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function addUser(user: User) {
+    setUsers((current) => [
+      ...(current ?? []).filter(({ id }) => id !== user.id),
+      user,
+    ]);
+  }
+
+  return (
+    <div className={styles.admin}>
+      <Header
+        showWorkspace={false}
+        onSignOut={() => {
+          signOut();
+          navigate("/login", { replace: true });
+        }}
+      />
+      <main className={styles.main}>
+        <h1 className={fields.title}>Пользователи</h1>
+        <div className={styles.dashboard}>
+          <section
+            className={`${styles.panel} ${styles.tablePanel}`}
+            aria-label="Список пользователей"
+          >
+            {loadError && (
+              <p className={styles.message} role="alert">
+                Не удалось загрузить список пользователей.
+              </p>
+            )}
+            {users?.length ? (
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Имя</th>
+                    <th scope="col">Логин</th>
+                    <th scope="col">Роль</th>
+                    <th scope="col">Должность</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.map((user) => (
+                    <tr key={user.id}>
+                      <td>{user.full_name}</td>
+                      <td>{user.login}</td>
+                      <td>
+                        <span className={styles.role} data-role={user.role}>
+                          {roleLabels[user.role] ?? user.role}
+                        </span>
+                      </td>
+                      <td>
+                        {user.position || "—"}{" "}
+                        <button
+                          className={styles.editLink}
+                          type="button"
+                          onClick={() => setEditingUser(user)}
+                          aria-label={`Изменить должность: ${user.full_name}`}
+                        >
+                          Изменить
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              !loadError && (
+                <p className={styles.message} role="status">
+                  {users
+                    ? "Пользователей пока нет."
+                    : "Загружаем пользователей…"}
+                </p>
+              )
+            )}
+          </section>
+          <div className={`${styles.forms} ${fields.stack}`}>
+            <InviteUserForm />
+            <ManualUserForm onCreated={addUser} />
+          </div>
+        </div>
+      </main>
+      {editingUser && (
+        <PositionEditor
+          user={editingUser}
+          onClose={() => setEditingUser(undefined)}
+          onUpdated={(user) => {
+            setUsers((current) =>
+              current?.map((row) => (row.id === user.id ? user : row)),
+            );
+            setEditingUser(undefined);
+          }}
+        />
+      )}
     </div>
   );
 }

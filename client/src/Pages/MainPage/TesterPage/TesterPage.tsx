@@ -149,7 +149,7 @@ export default function TesterPage({
             <dl>
               <div>
                 <dt>Владелец</dt>
-                <dd>{details.owner_name || "—"}</dd>
+                <dd>{details.owner_login || details.owner_name || "—"}</dd>
               </div>
               <div>
                 <dt>Технологический стек</dt>

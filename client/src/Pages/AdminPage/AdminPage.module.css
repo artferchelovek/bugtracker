@@ -1,45 +1,85 @@
-.adminContainer {
-    margin: 5px;
-    display: flex;
-    gap: 25px;
+.admin {
+    color: var(--md-sys-color-on-surface);
+    font: var(--md-sys-typescale-body-medium);
+}
 
-    .usersList {
-        gap: 15px;
-        flex: 1;
-        padding: 5px;
-        background: var(--md-sys-color-on-primary);
-        display: flex;
-        flex-direction: column;
+.main {
+    box-sizing: border-box;
+    display: grid;
+    gap: 18px;
+    max-width: 1260px;
+    margin-inline: auto;
+    padding: 28px clamp(16px, 3vw, 42px) 48px;
+}
 
-        .user {
-            padding: 5px 30px;
-            border-radius: 5px;
-            background: var(--md-sys-color-secondary-container);
-            color: var(--md-sys-color-on-secondary-container);
-        }
-    }
+.dashboard {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 350px);
+    align-items: start;
+    gap: 16px;
+}
 
-    .createUser {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        flex: 1;
-        padding: 5px;
-        background: var(--md-sys-color-on-primary);
+.panel {
+    padding: 18px;
+    border-radius: 5px;
+    background: var(--md-sys-color-on-primary);
+}
 
-        .userField {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
+.panel h2 {
+    font: var(--md-sys-typescale-title-medium);
+    font-weight: var(--md-ref-typeface-weight-bold);
+}
 
-            input, select {
-                font: var(--md-sys-typescale-body-large);
-                padding: 6px;
-                background: var(--md-sys-color-primary-container);
-                color: var(--md-sys-color-on-primary-container);
-                border: none;
-                border-radius: 5px;
-            }
-        }
-    }
+.panel summary {
+    cursor: pointer;
+    font-weight: var(--md-ref-typeface-weight-medium);
+}
+
+.panel[open] summary { margin-bottom: 14px; }
+
+.tablePanel { padding: 0; overflow-x: auto; }
+.message { padding: 12px 16px; }
+
+.tablePanel table { width: 100%; border-collapse: collapse; text-align: left; }
+.tablePanel :is(th, td) { padding: 10px 12px; overflow-wrap: anywhere; }
+.tablePanel :is(th, td):first-child { padding-left: 16px; }
+.tablePanel th { background: var(--md-sys-color-surface); font: var(--md-sys-typescale-label-large); }
+.tablePanel tbody tr:not(:last-child) { border-bottom: 1px solid var(--md-sys-color-surface-container); }
+
+.role {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 5px;
+    white-space: nowrap;
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    font: var(--md-sys-typescale-body-small);
+}
+
+.role[data-role="Developer"] {
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+}
+
+.role[data-role="Admin"] {
+    background: var(--md-sys-color-surface-variant);
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.editLink {
+    border: 0;
+    background: transparent;
+    color: var(--md-sys-color-on-primary-container);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.admin dialog { width: min(430px, calc(100% - 32px)); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+@media (max-width: 720px) {
+    .dashboard { grid-template-columns: minmax(0, 1fr); }
+    .forms { grid-row: 1; }
 }

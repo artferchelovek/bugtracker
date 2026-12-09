@@ -7,11 +7,15 @@ import Modal from "../Modal/Modal.tsx";
 import Button from "../Button/Button.tsx";
 import CreateProjectForm from "./CreateProjectForm.tsx";
 
-interface HeaderProps {
+interface WorkspaceHeaderProps {
+  showWorkspace?: true;
   user: User;
   ticketSearch?: Pick<SearchProps, "value" | "onValueChange">;
   ticketProjectId?: string;
 }
+
+type HeaderProps =
+  WorkspaceHeaderProps | { showWorkspace: false; onSignOut?: () => void };
 
 interface SearchProps {
   textPlaceholder: string;
@@ -21,8 +25,9 @@ interface SearchProps {
   onValueChange?: (value: string) => void;
 }
 
-function formatProjectName({ owner_name, name }: Project) {
-  return owner_name ? `${owner_name}/${name}` : name;
+function formatProjectName({ owner_login, owner_name, name }: Project) {
+  const owner = owner_login || owner_name;
+  return owner ? `${owner}/${name}` : name;
 }
 
 export function Search({
@@ -133,7 +138,9 @@ function AddProjectList(props: {
             </span>
           </span>
 
-          <span className={styles.ownerName}>{project.owner_name}</span>
+          <span className={styles.ownerName}>
+            {project.owner_login || project.owner_name}
+          </span>
         </button>
       ))}
       {error && (
@@ -164,15 +171,16 @@ function AddProjectList(props: {
   );
 }
 
-export default function Header({
-  user,
-  ticketSearch,
-  ticketProjectId,
-}: HeaderProps) {
+export default function Header(props: HeaderProps) {
+  const showWorkspace = props.showWorkspace !== false;
+  const user = showWorkspace ? props.user : undefined;
+  const ticketProjectId = showWorkspace ? props.ticketProjectId : undefined;
+  const onSignOut = showWorkspace ? undefined : props.onSignOut;
   const navigate = useNavigate();
   const [projects, setProjects] = useState<Project[]>([]);
-  const selectedProjectId =
-    ticketProjectId ?? localStorage.getItem("selectedProject");
+  const selectedProjectId = showWorkspace
+    ? (ticketProjectId ?? localStorage.getItem("selectedProject"))
+    : undefined;
   const selectedProject = projects.find(
     (item) => item.id === selectedProjectId,
   );
@@ -182,6 +190,8 @@ export default function Header({
   const projectToggleRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    if (!showWorkspace) return;
+
     const getProjects = async () => {
       try {
         setProjects(await project.getMyProjects());
@@ -191,84 +201,95 @@ export default function Header({
     };
 
     getProjects();
-  }, []);
+  }, [showWorkspace]);
 
   return (
     <div className={styles.headerContainer}>
       <div className={styles.leftPart}>
-        <p className={styles.title} onClick={() => navigate("/")}>
+        <p
+          className={styles.title}
+          onClick={() => navigate(user ? "/" : onSignOut ? "/admin" : "/login")}
+        >
           BUGTRACKER
         </p>
 
-        <div
-          className={styles.projectSelect}
-          onKeyDown={(event) => {
-            if (event.key === "Escape" && isProjectMenuOpen) {
-              setIsProjectMenuOpen(false);
-              projectToggleRef.current?.focus();
-            }
-          }}
-        >
-          <button
-            ref={projectToggleRef}
-            className={styles.projectList}
-            type="button"
-            aria-expanded={isProjectMenuOpen}
-            aria-controls={projectMenuId}
-            onClick={() => setIsProjectMenuOpen((open) => !open)}
-          >
-            {selectedProject ? formatProjectName(selectedProject) : "Не выбран"}
-            <span className="material-symbols-outlined" aria-hidden="true">
-              expand_more
-            </span>
-          </button>
+        {user && (
           <div
-            id={projectMenuId}
-            className={styles.projectOptions}
-            hidden={!isProjectMenuOpen}
+            className={styles.projectSelect}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && isProjectMenuOpen) {
+                setIsProjectMenuOpen(false);
+                projectToggleRef.current?.focus();
+              }
+            }}
           >
-            {projects.map((item) => (
-              <button
-                key={item.id}
-                className={styles.projectOption}
-                type="button"
-                onClick={() => {
-                  localStorage.setItem("selectedProject", item.id);
-                  setIsProjectMenuOpen(false);
-                  if (ticketProjectId) navigate("/tickets");
-                  else window.location.reload();
-                }}
-              >
-                {formatProjectName(item)}
-              </button>
-            ))}
-            {user.role !== "Admin" && (
-              <button
-                className={styles.projectOption}
-                type="button"
-                onClick={() => {
-                  setIsProjectMenuOpen(false);
-                  setIsModalOpen(true);
-                }}
-              >
-                <span className="material-symbols-outlined">add</span>Добавить
-                проект
-              </button>
-            )}
+            <button
+              ref={projectToggleRef}
+              className={styles.projectList}
+              type="button"
+              aria-expanded={isProjectMenuOpen}
+              aria-controls={projectMenuId}
+              onClick={() => setIsProjectMenuOpen((open) => !open)}
+            >
+              {selectedProject
+                ? formatProjectName(selectedProject)
+                : "Не выбран"}
+              <span className="material-symbols-outlined" aria-hidden="true">
+                expand_more
+              </span>
+            </button>
+            <div
+              id={projectMenuId}
+              className={styles.projectOptions}
+              hidden={!isProjectMenuOpen}
+            >
+              {projects.map((item) => (
+                <button
+                  key={item.id}
+                  className={styles.projectOption}
+                  type="button"
+                  onClick={() => {
+                    localStorage.setItem("selectedProject", item.id);
+                    setIsProjectMenuOpen(false);
+                    if (ticketProjectId) navigate("/tickets");
+                    else window.location.reload();
+                  }}
+                >
+                  {formatProjectName(item)}
+                </button>
+              ))}
+              {user.role !== "Admin" && (
+                <button
+                  className={styles.projectOption}
+                  type="button"
+                  onClick={() => {
+                    setIsProjectMenuOpen(false);
+                    setIsModalOpen(true);
+                  }}
+                >
+                  <span className="material-symbols-outlined">add</span>Добавить
+                  проект
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {showWorkspace && (
+        <Search textPlaceholder="поиск тикетов" {...props.ticketSearch} />
+      )}
+
+      {user && (
+        <div className={styles.profile}>
+          <span className="material-symbols-outlined">account_circle</span>
+          <div className={styles.profileInfo}>
+            <p className={styles.name}>{user.full_name}</p>
+            <p className={styles.role}>{user.role}</p>
           </div>
         </div>
-      </div>
-
-      <Search textPlaceholder="поиск тикетов" {...ticketSearch} />
-
-      <div className={styles.profile}>
-        <span className="material-symbols-outlined">account_circle</span>
-        <div className={styles.profileInfo}>
-          <p className={styles.name}>{user.full_name}</p>
-          <p className={styles.role}>{user.role}</p>
-        </div>
-      </div>
-      {isModalOpen && (
+      )}
+      {user && isModalOpen && (
         <AddProjectList
           canCreate={user.role === "Tester"}
           onClose={() => setIsModalOpen(false)}
@@ -280,6 +301,11 @@ export default function Header({
             setIsModalOpen(false);
           }}
         />
+      )}
+      {onSignOut && (
+        <Button variant="secondary" onClick={onSignOut}>
+          Выйти
+        </Button>
       )}
     </div>
   );
