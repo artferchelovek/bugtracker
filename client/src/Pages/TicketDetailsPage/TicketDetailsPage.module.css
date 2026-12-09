@@ -47,6 +47,65 @@
     min-width: 0;
 }
 
+.ticketMenu {
+    position: relative;
+
+    summary {
+        display: grid;
+        width: 32px;
+        height: 32px;
+        place-items: center;
+        border-radius: 5px;
+        list-style: none;
+        cursor: pointer;
+    }
+
+    summary::-webkit-details-marker {
+        display: none;
+    }
+
+    &[open] summary,
+    summary:hover {
+        background: var(--md-sys-color-surface-container);
+    }
+}
+
+.ticketMenuOptions {
+    position: absolute;
+    z-index: 3;
+    inset-block-start: calc(100% + 4px);
+    inset-inline-end: 0;
+    display: grid;
+    gap: 2px;
+    min-width: max-content;
+    padding: 5px;
+    border-radius: 5px;
+    background: var(--md-sys-color-surface);
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--md-sys-color-shadow) 12%, transparent);
+
+    button {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border: 0;
+        border-radius: 3px;
+        background: transparent;
+        color: var(--md-sys-color-on-surface);
+        font: var(--md-sys-typescale-body-medium);
+        text-align: start;
+        cursor: pointer;
+
+        &:hover:not(:disabled) {
+            background: var(--md-sys-color-primary-container);
+        }
+
+        span {
+            font-size: 18px;
+        }
+    }
+}
+
 .identifier {
     padding: 5px 8px;
     border-radius: 4px;
@@ -164,6 +223,74 @@
 
 .metadata dt {
     color: var(--md-sys-color-outline);
+}
+
+.assignee {
+    display: grid;
+    gap: 5px;
+
+    > button {
+        width: 100%;
+    }
+}
+
+dialog:has(> .developerForm) {
+    width: min(520px, calc(100% - 24px));
+}
+
+dialog:has(> .rejectionForm) {
+    width: min(980px, calc(100% - 24px));
+}
+
+.developerForm,
+.developerForm fieldset,
+.developerForm label {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+}
+
+.developerForm fieldset {
+    border: 0;
+    padding: 0;
+}
+
+.developerForm :is(input, select, textarea) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: 5px;
+    padding: 8px 10px;
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    font: inherit;
+}
+
+.developerForm textarea {
+    min-height: 4.5rem;
+    overflow-y: auto;
+    resize: none;
+}
+
+.rejectionForm select {
+    padding: 5px;
+    border: 0;
+    background: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+}
+
+.rejectionForm :is(input[name="duplicate"], textarea) {
+    padding: 5px;
+    border: 0;
+
+    &::placeholder {
+        color: var(--md-sys-color-on-primary-container);
+    }
+}
+
+.rejectionForm section :is(h2, h3) {
+    font: var(--md-sys-typescale-body-large);
 }
 
 .software {

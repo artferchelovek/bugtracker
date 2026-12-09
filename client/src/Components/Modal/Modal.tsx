@@ -10,11 +10,18 @@ import styles from "./Modal.module.css";
 interface ModalProps {
   children?: ReactNode;
   title?: string;
+  ariaLabel?: string;
   onClose?: () => void;
   onCancel?: (event: SyntheticEvent<HTMLDialogElement>) => void;
 }
 
-export default function Modal({ children, title, onClose, onCancel }: ModalProps) {
+export default function Modal({
+  children,
+  title,
+  ariaLabel,
+  onClose,
+  onCancel,
+}: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -27,6 +34,7 @@ export default function Modal({ children, title, onClose, onCancel }: ModalProps
     <dialog
       ref={dialogRef}
       className={styles.modal}
+      aria-label={ariaLabel}
       aria-labelledby={title ? titleId : undefined}
       onClose={onClose}
       onCancel={onCancel}

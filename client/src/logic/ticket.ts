@@ -112,6 +112,17 @@ export interface TicketInput {
 
 export type TicketUpdate = Omit<TicketInput, "is_draft">;
 
+export interface TicketFixInput {
+  mr_commit_url: string;
+  verified_on_env_id: string;
+}
+
+export interface TicketRejectionInput {
+  rejection_reason: TicketRejectionReason;
+  reason_text: string;
+  duplicate_of_id?: string;
+}
+
 export type TicketOptions = Pick<
   ProjectDetails,
   "components" | "environments" | "releases" | "developers"
@@ -135,14 +146,39 @@ export const ticket = {
   async attach(projectId: string, ticketId: string, files: File[]) {
     const body = new FormData();
     for (const file of files) body.append("Files", file);
-    await api.post(
+    const response = await api.post<TicketAttachment[]>(
       `/software/${projectId}/tickets/${ticketId}/attachments`,
       body,
     );
+    return response.data;
   },
   async publish(projectId: string, ticketId: string) {
     const response = await api.post<TicketDetails>(
       `/software/${projectId}/tickets/${ticketId}/publish`,
+    );
+    return response.data;
+  },
+  async takeInWork(projectId: string, ticketId: string) {
+    const response = await api.post<TicketDetails>(
+      `/software/${projectId}/tickets/${ticketId}/take`,
+    );
+    return response.data;
+  },
+  async submitFix(projectId: string, ticketId: string, input: TicketFixInput) {
+    const response = await api.post<TicketDetails>(
+      `/software/${projectId}/tickets/${ticketId}/submit-fix`,
+      input,
+    );
+    return response.data;
+  },
+  async reject(
+    projectId: string,
+    ticketId: string,
+    input: TicketRejectionInput,
+  ) {
+    const response = await api.post<TicketDetails>(
+      `/software/${projectId}/tickets/${ticketId}/reject`,
+      input,
     );
     return response.data;
   },
@@ -170,6 +206,9 @@ export const ticket = {
       input,
     );
     return response.data;
+  },
+  async remove(projectId: string, ticketId: string) {
+    await api.delete(`/software/${projectId}/tickets/${ticketId}`);
   },
   async getAttachment(projectId: string, ticketId: string, attachmentId: string, signal?: AbortSignal) {
     const response = await api.get<Blob>(

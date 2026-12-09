@@ -13,9 +13,7 @@ import TicketAttachments from "./TicketAttachments.tsx";
 import TicketPriorityPicker from "./TicketPriorityPicker.tsx";
 import TicketAssignee from "./TicketAssignee.tsx";
 import styles from "./CreateTicketPage.module.css";
-
-const FILE_LIMIT = 25 * 1024 * 1024;
-const allowedFile = /\.(log|txt|har|png|jpg|jpeg)$/i;
+import { isSupportedTicketAttachment } from "../../logic/ticketAttachmentFiles.ts";
 
 const emptyDraft = {
   title: "",
@@ -129,9 +127,7 @@ export default function TicketForm({
   function addFiles(list: FileList | null) {
     if (!list || pending || isSaving) return;
     const incoming = Array.from(list);
-    const valid = incoming.filter(
-      (file) => allowedFile.test(file.name) && file.size <= FILE_LIMIT,
-    );
+    const valid = incoming.filter(isSupportedTicketAttachment);
     setFileError(
       valid.length < incoming.length
         ? "Проверь формат и размер файлов. Максимум 25 МБ на файл."
