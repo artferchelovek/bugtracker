@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import {
   entryName,
@@ -31,6 +31,11 @@ export function ProjectEntries({
       {entries.map((entry) => (
         <li
           key={entry.id}
+          title={
+            section === "components" && !directory
+              ? entryName(entry)
+              : undefined
+          }
           className={
             "full_name" in entry
               ? styles.person
@@ -81,6 +86,54 @@ export default function ProjectCards({
   actions?: ReactNode;
 }) {
   const view = projectSections[section];
+  const [componentCount, setComponentCount] = useState<number>(view.preview);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const measureRef = useRef<HTMLSpanElement>(null);
+  const visibleCount = section === "components" ? componentCount : view.preview;
+  const showDirectory =
+    section === "components"
+      ? entries.length > 0
+      : entries.length > visibleCount;
+  const directoryLocation = { search: `?section=${section}` };
+
+  useEffect(() => {
+    const preview = previewRef.current;
+    const probe = measureRef.current;
+    if (!preview || !probe) return;
+
+    const measure = () => {
+      const available = preview.getBoundingClientRect().width;
+      if (!available) return;
+
+      const gap = Number.parseFloat(
+        getComputedStyle(preview).getPropertyValue("--component-gap"),
+      );
+      let used = 0;
+      let count = 0;
+
+      for (const entry of entries) {
+        probe.textContent = entryName(entry);
+        const next =
+          used + (count ? gap : 0) + probe.getBoundingClientRect().width;
+        if (next > available) break;
+        used = next;
+        count++;
+      }
+
+      setComponentCount(Math.max(1, count));
+    };
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(preview);
+    let active = true;
+    void document.fonts.ready.then(() => {
+      if (active) measure();
+    });
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [entries, section]);
 
   return (
     <section className={styles.card} aria-labelledby={`project-${section}`}>
@@ -89,11 +142,8 @@ export default function ProjectCards({
           {view.title} <small>{projectCount.format(entries.length)}</small>
         </h2>
         <div className={styles.sectionActions}>
-          {entries.length > view.preview && (
-            <Link
-              className={styles.sectionLink}
-              to={{ search: `?section=${section}` }}
-            >
+          {showDirectory && (
+            <Link className={styles.sectionLink} to={directoryLocation}>
               {view.all}
             </Link>
           )}
@@ -101,10 +151,24 @@ export default function ProjectCards({
         </div>
       </div>
       {entries.length ? (
-        <ProjectEntries
-          section={section}
-          entries={entries.slice(0, view.preview)}
-        />
+        section === "components" ? (
+          <div ref={previewRef} className={styles.componentPreview}>
+            <ProjectEntries
+              section={section}
+              entries={entries.slice(0, visibleCount)}
+            />
+            <span
+              ref={measureRef}
+              className={`${styles.component} ${styles.componentMeasure}`}
+              aria-hidden="true"
+            />
+          </div>
+        ) : (
+          <ProjectEntries
+            section={section}
+            entries={entries.slice(0, visibleCount)}
+          />
+        )
       ) : (
         <p className={styles.muted}>Пока ничего нет.</p>
       )}
