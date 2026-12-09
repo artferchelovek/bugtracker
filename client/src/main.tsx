@@ -6,6 +6,9 @@ import { BrowserRouter, Route, Routes } from "react-router";
 import MainPage from "./Pages/MainPage/MainPage.tsx";
 import ProtectedRoute from "./logic/ProtectedRoute.tsx";
 import AuthPage from "./Pages/AuthPage/AuthPage.tsx";
+import ForgotPasswordPage from "./Pages/AuthPage/ForgotPasswordPage.tsx";
+import RegistrationPage from "./Pages/AuthPage/RegistrationPage.tsx";
+import ResetPasswordPage from "./Pages/AuthPage/ResetPasswordPage.tsx";
 import TestPage from "./Pages/TestPage/TestPage.tsx";
 import TicketsPage from "./Pages/TicketsPage/TicketsPage.tsx";
 import AuthProvider from "./logic/AuthProvider.tsx";
@@ -21,6 +24,9 @@ createRoot(document.getElementById("root")!).render(
         <AdminRouteGuard>
           <Routes>
             <Route path={"/login"} element={<AuthPage />} />
+            <Route path="/registration" element={<RegistrationPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path={"/test"} element={<TestPage />} />
 
             <Route element={<ProtectedRoute />}>

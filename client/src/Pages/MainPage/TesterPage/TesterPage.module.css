@@ -163,6 +163,34 @@
     border: 1px solid var(--md-sys-color-primary);
 }
 
+.componentPreview {
+    --component-gap: 8px;
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+
+    .tags {
+        flex-wrap: nowrap;
+        gap: var(--component-gap);
+    }
+
+    .component {
+        box-sizing: border-box;
+        flex: none;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .componentMeasure {
+        position: absolute;
+        inset: 0 auto auto 0;
+        width: max-content;
+        max-width: none;
+        visibility: hidden;
+    }
+}
+
 .environment {
     padding: 5px 10px;
     background: var(--md-sys-color-secondary-container);

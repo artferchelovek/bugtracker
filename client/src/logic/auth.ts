@@ -11,6 +11,15 @@ export interface User {
   registered_by_login: string | null;
 }
 
+interface RegistrationInput {
+  token: string;
+  first_name: string;
+  last_name: string;
+  login: string;
+  position: string;
+  password: string;
+}
+
 export function isAdmin(user: User | null | undefined) {
   return typeof user?.role === "string" && user.role.toLowerCase() === "admin";
 }
@@ -18,6 +27,15 @@ export function isAdmin(user: User | null | undefined) {
 let pendingMe: { token: string | null; promise: Promise<User> } | null = null;
 
 export const auth = {
+  async completeRegistration(input: RegistrationInput) {
+    await api.post("/auth/complete-registration", input);
+  },
+  async forgotPassword(email: string) {
+    await api.post("/auth/forgot-password", { email });
+  },
+  async resetPassword(token: string, password: string) {
+    await api.post("/auth/reset-password", { token, password });
+  },
   login: async (login: string, password: string) => {
     const response = await api.post<{ token: string }>("/auth/login", {
       login,

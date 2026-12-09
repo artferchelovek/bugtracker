@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
 import Button from "../../Components/Button/Button.tsx";
 import Header from "../../Components/Header/Header.tsx";
+import Modal from "../../Components/Modal/Modal.tsx";
 import SideMenu from "../../Components/SideMenu/SideMenu.tsx";
 import TicketPriorityBadge from "../../Components/TicketPriorityBadge/TicketPriorityBadge.tsx";
 import TicketStatusBadge from "../../Components/TicketStatusBadge/TicketStatusBadge.tsx";
@@ -17,6 +18,7 @@ import { ticketDetailsError } from "./ticketDetailsError.ts";
 import TicketEditor from "./TicketEditor.tsx";
 import TicketEvidence from "./TicketEvidence.tsx";
 import TicketDiscussion from "./TicketDiscussion.tsx";
+import DeveloperTicketActionModal from "./DeveloperTicketActionModal.tsx";
 import styles from "./TicketDetailsPage.module.css";
 
 const dateTime = new Intl.DateTimeFormat("ru", {
@@ -145,11 +147,18 @@ function TicketContent({
   ticketId: string;
   user: User;
 }) {
+  const navigate = useNavigate();
   const [details, setDetails] = useState<TicketDetails>();
   const [loadError, setLoadError] = useState("");
   const [publishError, setPublishError] = useState("");
   const [editing, setEditing] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [taking, setTaking] = useState(false);
+  const [takeError, setTakeError] = useState("");
+  const [developerAction, setDeveloperAction] = useState<"review" | "reject">();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -172,11 +181,7 @@ function TicketContent({
     setPublishing(true);
     setPublishError("");
     try {
-      const published = await ticket.publish(projectId, ticketId);
-      setDetails((current) => ({
-        ...published,
-        comments: current?.comments ?? published.comments,
-      }));
+      applyUpdate(await ticket.publish(projectId, ticketId));
     } catch (error) {
       setPublishError(
         ticketDetailsError(error, "Не удалось опубликовать тикет."),
@@ -186,11 +191,63 @@ function TicketContent({
     }
   }
 
+  async function takeInWork() {
+    if (taking) return;
+    setTaking(true);
+    setTakeError("");
+    try {
+      const updated = await ticket.takeInWork(projectId, ticketId);
+      applyUpdate(updated);
+    } catch (error) {
+      setTakeError(
+        ticketDetailsError(error, "Не удалось взять тикет в работу."),
+      );
+    } finally {
+      setTaking(false);
+    }
+  }
+
+  async function deleteTicket() {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await ticket.remove(projectId, ticketId);
+      navigate("/tickets", { replace: true });
+    } catch (error) {
+      setDeleteError(ticketDetailsError(error, "Не удалось удалить тикет."));
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  function applyUpdate(updated: TicketDetails) {
+    setDetails((current) => ({
+      ...updated,
+      comments: current?.comments ?? updated.comments,
+    }));
+  }
+
   const canEdit =
     user.role === "Tester" &&
     details &&
     details.status !== "CLOSED" &&
     (details.status !== "DRAFT" || details.reporter_id === user.id);
+  const canDelete = canEdit && details.status !== "IN_PROGRESS";
+  const isDeveloper = user.role === "Developer";
+  const isOwnTicket = details?.assignee_id === user.id;
+  const canTake =
+    isDeveloper &&
+    (details?.status === "OPEN" || details?.status === "REOPENED") &&
+    (!details.assignee_id || (details.status === "OPEN" && isOwnTicket));
+  const canSubmitOrReject =
+    isDeveloper &&
+    details?.status === "IN_PROGRESS" &&
+    (!details.assignee_id || isOwnTicket);
+  const canReturn =
+    isDeveloper &&
+    isOwnTicket &&
+    (details?.status === "READY_FOR_TEST" || details?.status === "REOPENED");
   const steps =
     details?.steps_to_reproduce.split(/\r?\n/).filter((line) => line.trim()) ??
     [];
@@ -231,17 +288,89 @@ function TicketContent({
                     {publishing ? "Публикация…" : "Опубликовать тикет"}
                   </Button>
                 )}
-                <Button
-                  variant="secondary"
-                  disabled={publishing}
-                  onClick={() => {
-                    setPublishError("");
-                    setEditing(true);
+                <details
+                  className={styles.ticketMenu}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget))
+                      event.currentTarget.open = false;
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape" && event.currentTarget.open) {
+                      event.preventDefault();
+                      event.currentTarget.open = false;
+                      event.currentTarget.querySelector("summary")?.focus();
+                    }
                   }}
                 >
-                  Редактировать
+                  <summary aria-label="Действия с тикетом">
+                    <span
+                      className="material-symbols-outlined"
+                      aria-hidden="true"
+                    >
+                      more_vert
+                    </span>
+                  </summary>
+                  <div className={styles.ticketMenuOptions}>
+                    <button
+                      type="button"
+                      disabled={publishing}
+                      onClick={() => {
+                        setPublishError("");
+                        setEditing(true);
+                      }}
+                    >
+                      <span
+                        className="material-symbols-outlined"
+                        aria-hidden="true"
+                      >
+                        edit
+                      </span>
+                      Редактировать
+                    </button>
+                    {canDelete && (
+                      <button
+                        type="button"
+                        disabled={publishing}
+                        onClick={(event) => {
+                          const menu = event.currentTarget.closest("details");
+                          if (menu) {
+                            menu.open = false;
+                            menu.querySelector("summary")?.focus();
+                          }
+                          setDeleteError("");
+                          setConfirmDelete(true);
+                        }}
+                      >
+                        <span
+                          className="material-symbols-outlined"
+                          aria-hidden="true"
+                        >
+                          delete
+                        </span>
+                        Удалить
+                      </button>
+                    )}
+                  </div>
+                </details>
+              </div>
+            )}
+            {canSubmitOrReject && (
+              <div className={styles.actions}>
+                <Button onClick={() => setDeveloperAction("review")}>
+                  Отправить на проверку
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => setDeveloperAction("reject")}
+                >
+                  Отклонить
                 </Button>
               </div>
+            )}
+            {canReturn && (
+              <Button onClick={() => void takeInWork()} disabled={taking}>
+                {taking ? "Возвращаем…" : "Вернуть в работу"}
+              </Button>
             )}
           </header>
           {publishError && (
@@ -249,15 +378,66 @@ function TicketContent({
               {publishError}
             </p>
           )}
+          {takeError && (
+            <p className={styles.error} role="alert">
+              {takeError}
+            </p>
+          )}
+          {confirmDelete && (
+            <Modal
+              title="Удалить тикет?"
+              onClose={() => setConfirmDelete(false)}
+              onCancel={(event) => {
+                if (deleting) event.preventDefault();
+                else setConfirmDelete(false);
+              }}
+            >
+              <p>Тикет «{details.title}» будет удалён.</p>
+              {deleteError && (
+                <p className={styles.error} role="alert">
+                  {deleteError}
+                </p>
+              )}
+              <div className={styles.actions}>
+                <Button
+                  variant="secondary"
+                  disabled={deleting}
+                  onClick={() => setConfirmDelete(false)}
+                >
+                  Отмена
+                </Button>
+                <Button disabled={deleting} onClick={() => void deleteTicket()}>
+                  {deleting ? "Удаляем…" : "Удалить"}
+                </Button>
+              </div>
+            </Modal>
+          )}
+          {developerAction && (
+            <DeveloperTicketActionModal
+              action={developerAction}
+              details={details}
+              onAttachmentsAdded={(attachments) => {
+                setDetails(
+                  (current) =>
+                    current && {
+                      ...current,
+                      attachments: [...attachments, ...current.attachments],
+                    },
+                );
+              }}
+              onClose={() => setDeveloperAction(undefined)}
+              onUpdated={(updated) => {
+                applyUpdate(updated);
+                setDeveloperAction(undefined);
+              }}
+            />
+          )}
           {editing ? (
             <TicketEditor
               details={details}
               onCancel={() => setEditing(false)}
               onSaved={(updated) => {
-                setDetails((current) => ({
-                  ...updated,
-                  comments: current?.comments ?? updated.comments,
-                }));
+                applyUpdate(updated);
                 setEditing(false);
               }}
             />
@@ -339,7 +519,23 @@ function TicketContent({
                     </div>
                     <div>
                       <dt>Ответственный (Dev)</dt>
-                      <dd>{details.assignee_name || "Не назначен"}</dd>
+                      <dd className={styles.assignee}>
+                        {details.assignee_name || (!canTake && "—")}
+                        {canTake && (
+                          <Button
+                            variant="primary"
+                            font="body"
+                            disabled={taking}
+                            onClick={() => void takeInWork()}
+                          >
+                            {taking
+                              ? "Переводим в работу…"
+                              : isOwnTicket
+                                ? "Взять в работу"
+                                : "Назначить себя"}
+                          </Button>
+                        )}
+                      </dd>
                     </div>
                     <div>
                       <dt>Срок исправления</dt>

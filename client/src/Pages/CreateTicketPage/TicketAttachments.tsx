@@ -1,3 +1,4 @@
+import { ticketAttachmentAccept } from "../../logic/ticketAttachmentFiles.ts";
 import styles from "./CreateTicketPage.module.css";
 
 interface TicketAttachmentsProps {
@@ -36,7 +37,7 @@ export default function TicketAttachments({
         <input
           type="file"
           multiple
-          accept=".log,.txt,.har,.png,.jpg,.jpeg"
+          accept={ticketAttachmentAccept}
           aria-label="Прикрепить файлы"
           onChange={(event) => {
             onAddFiles(event.target.files);

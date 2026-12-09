@@ -7,16 +7,25 @@ import Label from "../../Components/Label/Label.tsx";
 import TicketPriorityBadge from "../../Components/TicketPriorityBadge/TicketPriorityBadge.tsx";
 import TicketStatusBadge from "../../Components/TicketStatusBadge/TicketStatusBadge.tsx";
 import { useEffect, useState } from "react";
-import type { TicketListItem } from "../../logic/ticket.ts";
+import { ticket, type TicketListItem } from "../../logic/ticket.ts";
 import {
+  defaultTicketStatus,
   loadTicketView,
   ticketListCsv,
   type TicketView,
 } from "./ticketList.ts";
+import {
+  ticketFilterOptions,
+  ticketOverview,
+  type TicketFilterOptions,
+  type TicketFilters,
+} from "./ticketFilters.ts";
+import TicketFilterBar from "./TicketFilterBar.tsx";
+import TicketOverview from "./TicketOverview.tsx";
 
 const workspaceViews = [
   ["created", "Созданные мной"],
-  ["all", "Все тикеты спринта"],
+  ["all", "Все тикеты проекта"],
   ["branches", "Мои ветки"],
 ] as const;
 
@@ -34,17 +43,67 @@ export default function TicketsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const userId = user?.id;
+  const isDeveloper = user?.role === "Developer";
   const projectId = localStorage.getItem("selectedProject");
-  const [view, setView] = useState<TicketView>("created");
+  const [selectedView, setView] = useState<TicketView>(
+    isDeveloper ? "all" : "created",
+  );
+  const view = isDeveloper && selectedView === "created" ? "all" : selectedView;
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<TicketFilters>({});
+  const [referenceData, setReferenceData] = useState<{
+    projectId: string;
+    options: TicketFilterOptions;
+    counts?: ReturnType<typeof ticketOverview>;
+    incomplete: boolean;
+  }>();
   const [result, setResult] = useState<TicketResult>();
+  const status = filters.status ?? defaultTicketStatus(view);
+  const projectReference =
+    referenceData?.projectId === projectId ? referenceData : undefined;
   const searchTerm = search.trim();
-  const requestKey = JSON.stringify([userId, projectId, view, searchTerm]);
+  const requestKey = JSON.stringify([
+    userId,
+    projectId,
+    view,
+    searchTerm,
+    filters,
+    status,
+  ]);
   const currentResult = result?.key === requestKey ? result : undefined;
   const tickets =
     currentResult && "tickets" in currentResult
       ? currentResult.tickets
       : undefined;
+
+  useEffect(() => {
+    if (!userId || !projectId) return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    void Promise.allSettled([
+      ticket.getOptions(projectId, signal),
+      ticket.getAll(projectId, undefined, signal),
+    ]).then(([options, allTickets]) => {
+      if (signal.aborted) return;
+      const rows = allTickets.status === "fulfilled" ? allTickets.value : [];
+      setReferenceData({
+        projectId,
+        options: ticketFilterOptions(
+          options.status === "fulfilled" ? options.value : undefined,
+          rows,
+        ),
+        counts:
+          isDeveloper && allTickets.status === "fulfilled"
+            ? ticketOverview(rows, userId)
+            : undefined,
+        incomplete:
+          options.status === "rejected" || allTickets.status === "rejected",
+      });
+    });
+
+    return () => controller.abort();
+  }, [projectId, userId, isDeveloper]);
 
   useEffect(() => {
     if (!userId || !projectId) return;
@@ -60,6 +119,7 @@ export default function TicketsPage() {
             view,
             searchTerm,
             signal,
+            { ...filters, status },
           );
           if (!signal.aborted) setResult({ key: requestKey, tickets: rows });
         } catch (error) {
@@ -75,10 +135,24 @@ export default function TicketsPage() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [projectId, userId, view, searchTerm, requestKey]);
+  }, [projectId, userId, view, searchTerm, requestKey, filters, status]);
 
   if (!user) {
     return <Navigate to={"/login"} />;
+  }
+
+  function selectView(next: TicketView) {
+    setView(next);
+    setFilters((current) => ({ ...current, status: undefined }));
+  }
+
+  function selectStatus(next: TicketFilters["status"]) {
+    if (
+      (view === "review" || view === "rejected") &&
+      next !== defaultTicketStatus(view)
+    )
+      setView("all");
+    setFilters((current) => ({ ...current, status: next }));
   }
 
   function exportTickets() {
@@ -106,23 +180,35 @@ export default function TicketsPage() {
         <div className={styles.content}>
           <div className={styles.testerDesktop}>
             <div className={styles.header}>
-              <p className={styles.title}>Рабочее место тестировщика</p>
+              <p className={styles.title}>
+                {isDeveloper
+                  ? "Рабочее место разработчика"
+                  : "Рабочее место тестировщика"}
+              </p>
               <div className={styles.labels}>
-                {workspaceViews.map(([value, text]) => (
+                {workspaceViews
+                  .filter(([value]) => !isDeveloper || value !== "created")
+                  .map(([value, text]) => (
+                    <Label
+                      key={value}
+                      text={text}
+                      isActive={view === value}
+                      onClick={() => selectView(value)}
+                    />
+                  ))}
+                {!isDeveloper && (
                   <Label
-                    key={value}
-                    text={text}
-                    isActive={view === value}
-                    onClick={() => setView(value)}
+                    text="Экспорт в CSV"
+                    onClick={exportTickets}
+                    disabled={!tickets?.length}
                   />
-                ))}
-                <Label
-                  text="Экспорт в CSV"
-                  onClick={exportTickets}
-                  disabled={!tickets?.length}
-                />
+                )}
               </div>
             </div>
+
+            {projectReference?.counts && (
+              <TicketOverview counts={projectReference.counts} />
+            )}
 
             <div className={styles.tickets}>
               <div className={styles.top}>
@@ -137,10 +223,22 @@ export default function TicketsPage() {
                     key={value}
                     text={text}
                     isActive={view === value}
-                    onClick={() => setView(value)}
+                    onClick={() => selectView(value)}
                   />
                 ))}
               </div>
+
+              <TicketFilterBar
+                filters={{ ...filters, status }}
+                options={projectReference?.options}
+                onChange={(changes) =>
+                  setFilters((current) => ({ ...current, ...changes }))
+                }
+                onStatusChange={selectStatus}
+              />
+              {projectReference?.incomplete && (
+                <p role="status">Часть вариантов фильтрации не загрузилась.</p>
+              )}
 
               {!projectId && (
                 <p role="status">Выберите проект, чтобы увидеть тикеты.</p>
