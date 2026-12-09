@@ -1,5 +1,6 @@
 import { api } from "./api.ts";
 import type { User } from "./auth.ts";
+import type { GitHubRepository } from "./github.ts";
 
 interface ProjectBase {
   id: string;
@@ -11,9 +12,11 @@ interface ProjectBase {
   owner_login?: string | null;
   is_in_my_list: boolean;
   open_tickets_count: number;
+  github_repository?: GitHubRepository | null;
 }
 
 export interface Project extends ProjectBase {
+  can_access?: boolean;
   components_count: number;
   releases_count: number;
   environments_count: number;

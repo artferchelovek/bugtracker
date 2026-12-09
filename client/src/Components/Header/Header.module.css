@@ -459,3 +459,37 @@
         }
     }
 }
+
+.profile,
+.mobileProfile {
+    color: inherit;
+    text-decoration: none;
+}
+
+.profileLink {
+    color: var(--md-sys-color-on-primary-container);
+    text-underline-offset: 3px;
+}
+
+.accountActions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px 10px;
+}
+
+.projectOption small {
+    flex: none;
+    color: var(--md-sys-color-on-secondary-container);
+    font: var(--md-sys-typescale-body-small);
+}
+
+.developerSelect[open] .repositoryArrow {
+    transform: rotate(180deg);
+}
+
+.projectOption[data-locked="true"] {
+    display: grid;
+    gap: 2px;
+}

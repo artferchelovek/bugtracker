@@ -3,6 +3,7 @@ import { api } from "./api.ts";
 export interface User {
   id: string;
   login: string;
+  github_login?: string | null;
   full_name: string;
   email: string;
   position: string;

@@ -1,6 +1,6 @@
 import styles from "./Header.module.css";
 import type { User } from "../../logic/auth.ts";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import { type Project, project } from "../../logic/project.ts";
 import Modal from "../Modal/Modal.tsx";
@@ -123,7 +123,9 @@ function AddProjectList(props: {
           type="button"
           className={`${styles.project} ${project.is_in_my_list ? styles.selected : ""}`}
           key={project.id}
-          disabled={project.is_in_my_list || isAdding}
+          disabled={
+            project.is_in_my_list || project.can_access === false || isAdding
+          }
           aria-pressed={projectToAdd?.id === project.id}
           onClick={() => setProjectToAdd(project)}
         >
@@ -133,8 +135,14 @@ function AddProjectList(props: {
             </span>
             <span className={styles.projectInfo}>
               <span>{project.name}</span>
-              <span>Стек: {project.tech_stack}</span>
-              <span>Почта: {project.contact_email}</span>
+              {project.can_access === false ? (
+                <span>Нет доступа к репозиторию GitHub</span>
+              ) : (
+                <>
+                  <span>Стек: {project.tech_stack}</span>
+                  <span>Почта: {project.contact_email}</span>
+                </>
+              )}
             </span>
           </span>
 
@@ -143,6 +151,15 @@ function AddProjectList(props: {
           </span>
         </button>
       ))}
+      {projects.some((item) => item.can_access === false) && (
+        <Link
+          className={styles.profileLink}
+          to="/profile#github"
+          onClick={props.onClose}
+        >
+          Проверить подключение GitHub
+        </Link>
+      )}
       {error && (
         <p className={styles.formError} role="alert">
           {error}
@@ -186,7 +203,6 @@ export default function Header(props: HeaderProps) {
   );
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isProjectMenuOpen, setIsProjectMenuOpen] = useState(false);
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const projectMenuId = useId();
   const projectToggleRef = useRef<HTMLButtonElement>(null);
 
@@ -253,15 +269,23 @@ export default function Header(props: HeaderProps) {
                 <button
                   key={item.id}
                   className={styles.projectOption}
+                  data-locked={item.can_access === false}
                   type="button"
                   onClick={() => {
-                    localStorage.setItem("selectedProject", item.id);
                     setIsProjectMenuOpen(false);
+                    if (item.can_access === false) {
+                      navigate("/profile#github");
+                      return;
+                    }
+                    localStorage.setItem("selectedProject", item.id);
                     if (ticketProjectId) navigate("/tickets");
                     else window.location.reload();
                   }}
                 >
                   {formatProjectName(item)}
+                  {item.can_access === false && (
+                    <small>Нужен доступ к GitHub</small>
+                  )}
                 </button>
               ))}
               {user.role !== "Admin" && (
@@ -287,38 +311,26 @@ export default function Header(props: HeaderProps) {
       )}
 
       {user && (
-        <div className={styles.profile}>
-          <span className="material-symbols-outlined">account_circle</span>
+        <Link className={styles.profile} to="/profile" aria-label="Мой профиль">
+          <span className="material-symbols-outlined" aria-hidden="true">
+            account_circle
+          </span>
           <div className={styles.profileInfo}>
             <p className={styles.name}>{user.full_name}</p>
             <p className={styles.role}>{user.role}</p>
           </div>
-        </div>
+        </Link>
       )}
       {user && (
-        <button
+        <Link
           className={styles.mobileProfile}
-          type="button"
-          aria-label="Аккаунт"
-          aria-haspopup="dialog"
-          onClick={() => setIsProfileOpen(true)}
+          to="/profile"
+          aria-label="Мой профиль"
         >
           <span className="material-symbols-outlined" aria-hidden="true">
             account_circle
           </span>
-        </button>
-      )}
-      {user && isProfileOpen && (
-        <Modal
-          title={user.full_name}
-          variant="sheet"
-          onClose={() => setIsProfileOpen(false)}
-        >
-          <p>{user.role}</p>
-          <Button variant="secondary" onClick={() => setIsProfileOpen(false)}>
-            Закрыть
-          </Button>
-        </Modal>
+        </Link>
       )}
       {user && isModalOpen && (
         <AddProjectList
@@ -334,9 +346,14 @@ export default function Header(props: HeaderProps) {
         />
       )}
       {onSignOut && (
-        <Button variant="secondary" onClick={onSignOut}>
-          Выйти
-        </Button>
+        <div className={styles.accountActions}>
+          <Link className={styles.profileLink} to="/profile">
+            Мой профиль
+          </Link>
+          <Button variant="secondary" onClick={onSignOut}>
+            Выйти
+          </Button>
+        </div>
       )}
     </div>
   );
