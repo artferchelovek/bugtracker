@@ -28,3 +28,16 @@
     align-items: center;
     gap: 6px 10px;
 }
+
+.installLink {
+    box-sizing: border-box;
+    max-width: 100%;
+    text-align: center;
+    text-decoration: none;
+}
+
+@media (max-width: 800px) {
+    .installLink {
+        min-height: 44px;
+    }
+}

@@ -270,6 +270,11 @@ export default function Header(props: HeaderProps) {
                   key={item.id}
                   className={styles.projectOption}
                   data-locked={item.can_access === false}
+                  title={
+                    item.can_access === false
+                      ? formatProjectName(item)
+                      : undefined
+                  }
                   type="button"
                   onClick={() => {
                     setIsProjectMenuOpen(false);
@@ -282,7 +287,9 @@ export default function Header(props: HeaderProps) {
                     else window.location.reload();
                   }}
                 >
-                  {formatProjectName(item)}
+                  <span className={styles.projectOptionName}>
+                    {formatProjectName(item)}
+                  </span>
                   {item.can_access === false && (
                     <small>Нужен доступ к GitHub</small>
                   )}
@@ -297,8 +304,12 @@ export default function Header(props: HeaderProps) {
                     setIsModalOpen(true);
                   }}
                 >
-                  <span className="material-symbols-outlined">add</span>Добавить
-                  проект
+                  <span
+                    className={`material-symbols-outlined ${styles.projectOptionIcon}`}
+                  >
+                    add
+                  </span>
+                  Добавить проект
                 </button>
               )}
             </div>

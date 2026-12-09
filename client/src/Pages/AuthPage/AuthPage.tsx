@@ -42,7 +42,7 @@ export default function AuthPage() {
     <AccountLayout title="Вход">
       <form className={styles.stack} onSubmit={handleLogin}>
         <div className={styles.field}>
-          <label htmlFor="login">Имя пользователя</label>
+          <label htmlFor="login">Логин</label>
           <input
             id="login"
             name="login"
