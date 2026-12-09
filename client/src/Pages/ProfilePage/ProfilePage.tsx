@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useLocation, useSearchParams } from "react-router";
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router";
 import Button from "../../Components/Button/Button.tsx";
 import Header from "../../Components/Header/Header.tsx";
+import GitHubAppInstallLink from "../../Components/GitHub/GitHubAppInstallLink.tsx";
 import SideMenu from "../../Components/SideMenu/SideMenu.tsx";
 import navigation from "../../Components/SideMenu/SideMenu.module.css";
 import TicketStatusBadge from "../../Components/TicketStatusBadge/TicketStatusBadge.tsx";
@@ -11,6 +18,7 @@ import { useAuth } from "../../logic/authContext.ts";
 import { github, githubError, githubUrl } from "../../logic/github.ts";
 import { project, type ProjectDetails } from "../../logic/project.ts";
 import { ticket, type TicketListItem } from "../../logic/ticket.ts";
+import shell from "../MainPage/MainPage.module.css";
 import TicketCards from "../TicketsPage/TicketCards.tsx";
 import { ticketHref } from "../TicketsPage/ticketList.ts";
 import styles from "./ProfilePage.module.css";
@@ -113,9 +121,12 @@ function GitHubAccount({ user }: { user: User }) {
         {githubProfile ? "Переподключить GitHub" : "Подключить GitHub"}
       </Button>
       {!!githubProfile && (
-        <Button variant="secondary" onClick={disconnect} disabled={pending}>
-          Отвязать GitHub
-        </Button>
+        <>
+          <GitHubAppInstallLink />
+          <Button variant="secondary" onClick={disconnect} disabled={pending}>
+            Отвязать GitHub
+          </Button>
+        </>
       )}
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
@@ -275,26 +286,38 @@ function ProfileTickets({
 }
 
 export default function ProfilePage() {
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
   if (!user) return <Navigate to="/login" replace />;
   const admin = isAdmin(user);
   const projectId = admin ? null : localStorage.getItem("selectedProject");
 
   return (
-    <>
+    <div className={shell.mainContainer}>
       {admin ? <Header showWorkspace={false} /> : <Header user={user} />}
       <div
-        className={`${styles.layout}${admin ? "" : ` ${navigation.withNavigation}`}`}
+        className={`${shell.container}${admin ? "" : ` ${navigation.withNavigation}`}`}
       >
         {!admin && <SideMenu type={user.role} />}
         <main className={styles.content}>
-          <div className={styles.row}>
+          <div className={`${styles.row} ${styles.profileHeading}`}>
             <p className={styles.muted}>Мой профиль</p>
-            {admin && (
-              <Link className={styles.link} to="/admin">
-                К админке
-              </Link>
-            )}
+            <div className={styles.row}>
+              {admin && (
+                <Link className={styles.link} to="/admin">
+                  К админке
+                </Link>
+              )}
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  signOut();
+                  navigate("/login", { replace: true });
+                }}
+              >
+                Выйти
+              </Button>
+            </div>
           </div>
           <section
             className={`${styles.card} ${styles.identity}`}
@@ -344,6 +367,6 @@ export default function ProfilePage() {
           </div>
         </main>
       </div>
-    </>
+    </div>
   );
 }

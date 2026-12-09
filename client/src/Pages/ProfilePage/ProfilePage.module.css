@@ -1,10 +1,11 @@
 .layout { display: flex; align-items: flex-start; }
+.layout > .content { max-width: 1440px; }
 .content {
     flex: 1;
     display: grid;
+    align-content: start;
     gap: 10px;
     min-width: 0;
-    max-width: 1440px;
     padding: 5px 10px 24px;
     color: var(--md-sys-color-on-surface);
     font: var(--md-sys-typescale-body-medium);
@@ -23,6 +24,7 @@
     font-weight: var(--md-ref-typeface-weight-bold);
 }
 .row, .identity, .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; }
+.profileHeading { justify-content: space-between; }
 .identity { gap: 12px; }
 .identity > div { min-width: 0; }
 .avatar {

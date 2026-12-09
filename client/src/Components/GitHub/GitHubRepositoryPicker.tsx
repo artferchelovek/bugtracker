@@ -7,6 +7,7 @@ import {
   type GitHubRepository,
 } from "../../logic/github.ts";
 import Button from "../Button/Button.tsx";
+import GitHubAppInstallLink from "./GitHubAppInstallLink.tsx";
 import styles from "./GitHubForms.module.css";
 
 export default function GitHubRepositoryPicker({
@@ -68,8 +69,29 @@ export default function GitHubRepositoryPicker({
     );
   }
   if (!repositories) return <p role="status">Загружаем репозитории…</p>;
-  if (!repositories.length)
-    return <p role="status">Нет репозиториев, доступных через GitHub App.</p>;
+  if (!repositories.length) {
+    return (
+      <div className={styles.fields}>
+        <p role="status">
+          Нет доступных репозиториев. Установите GitHub App и выберите нужные
+          репозитории на GitHub.
+        </p>
+        <div className={styles.actions}>
+          <GitHubAppInstallLink />
+          <Button
+            variant="secondary"
+            disabled={disabled}
+            onClick={() => {
+              setRepositories(undefined);
+              setAttempt((current) => current + 1);
+            }}
+          >
+            Обновить список
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   const search = query.trim().toLowerCase();
   const matches = repositories.filter(
