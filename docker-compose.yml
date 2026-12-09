@@ -5,6 +5,9 @@ services:
       - "8081:80"
     depends_on:
       - backend
+    networks:
+      web:
+        ipv4_address: "${BUGTRACKER_FRONTEND_PROXY_IP:-172.30.246.2}"
     restart: unless-stopped
 
   backend:
@@ -28,6 +31,10 @@ services:
       GITHUB_CLIENT_SECRET: "${GITHUB_CLIENT_SECRET:-}"
       GITHUB_REDIRECT_URI: "${GITHUB_REDIRECT_URI:-}"
       GITHUB_DATA_PROTECTION_KEYS_PATH: "/app/storage/github-keys"
+      TRUSTED_FORWARD_PROXIES: "${TRUSTED_FORWARD_PROXIES:-${BUGTRACKER_FRONTEND_PROXY_IP:-172.30.246.2}}"
+    networks:
+      - default
+      - web
     volumes:
       - attachments_data:/app/storage/attachments
       - github_keys:/app/storage/github-keys
@@ -50,6 +57,12 @@ services:
       timeout: 5s
       retries: 10
     restart: unless-stopped
+
+networks:
+  web:
+    ipam:
+      config:
+        - subnet: "${BUGTRACKER_WEB_SUBNET:-172.30.246.0/29}"
 
 volumes:
   postgres_data:
