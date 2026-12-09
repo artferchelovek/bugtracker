@@ -19,6 +19,11 @@ services:
       AdminSeed__Email: ${ADMIN_SEED_EMAIL:?Set ADMIN_SEED_EMAIL in .env}
       AdminSeed__Password: ${ADMIN_SEED_PASSWORD:?Set ADMIN_SEED_PASSWORD in .env}
       Storage__AttachmentsPath: "/app/storage/attachments"
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-}"
+      SMTP_FROM: "${SMTP_FROM:-}"
+      SMTP_SECURE: "${SMTP_SECURE:-}"
+      FRONTEND_PUBLIC_URL: "${FRONTEND_PUBLIC_URL:-}"
     volumes:
       - attachments_data:/app/storage/attachments
     depends_on:

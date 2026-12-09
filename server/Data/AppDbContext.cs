@@ -11,6 +11,8 @@ namespace server.Data
         }
 
         public DbSet<User> Users { get; set; }
+        public DbSet<UserInvitation> UserInvitations { get; set; }
+        public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
         public DbSet<Software> Softwares { get; set; }
         public DbSet<Component> Components { get; set; }
         public DbSet<Environment> Environments { get; set; }
@@ -30,6 +32,11 @@ namespace server.Data
                 entity.HasKey(m => m.Id);
                 entity.HasIndex(m => m.Login).IsUnique();
                 entity.HasIndex(m => m.Email);
+                entity.Property<string>("NormalizedEmail")
+                    .HasComputedColumnSql("lower(btrim(\"Email\"))", stored: true);
+                entity.HasIndex("NormalizedEmail")
+                    .IsUnique()
+                    .HasFilter("\"NormalizedEmail\" <> ''");
                 entity.Property(m => m.Login).HasMaxLength(100).IsRequired();
                 entity.Property(m => m.FullName).HasMaxLength(200).IsRequired();
                 entity.Property(m => m.Email).HasMaxLength(200);
@@ -41,6 +48,32 @@ namespace server.Data
                     .WithMany(a => a.RegisteredUsers)
                     .HasForeignKey(m => m.RegisteredById)
                     .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<UserInvitation>(entity =>
+            {
+                entity.HasKey(i => i.Id);
+                entity.Property(i => i.Email).HasMaxLength(200).IsRequired();
+                entity.Property(i => i.Role).HasConversion<string>();
+                entity.Property(i => i.TokenHash).HasMaxLength(64).IsRequired();
+                entity.HasIndex(i => i.TokenHash).IsUnique();
+                entity.HasIndex(i => i.Email);
+                entity.HasOne(i => i.InvitedBy)
+                    .WithMany()
+                    .HasForeignKey(i => i.InvitedById)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<PasswordResetToken>(entity =>
+            {
+                entity.HasKey(t => t.Id);
+                entity.Property(t => t.Email).HasMaxLength(200).IsRequired();
+                entity.Property(t => t.TokenHash).HasMaxLength(64).IsRequired();
+                entity.HasIndex(t => t.TokenHash).IsUnique();
+                entity.HasOne(t => t.User)
+                    .WithMany()
+                    .HasForeignKey(t => t.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             modelBuilder.Entity<Software>(entity =>

@@ -90,6 +90,7 @@ namespace server.Repositories
                     TechStack = s.TechStack,
                     OwnerId = s.OwnerId,
                     OwnerName = s.Owner != null ? s.Owner.FullName : string.Empty,
+                    OwnerLogin = s.Owner != null ? s.Owner.Login : string.Empty,
                     IsInMyList = s.OwnerId == currentUserId || s.Members.Any(m => m.Id == currentUserId),
                     ComponentsCount = s.Components.Count(),
                     ReleasesCount = s.Releases.Count(),

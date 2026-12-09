@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using server.DTOs;
 using server.Services;
 
@@ -10,10 +11,65 @@ namespace server.Controllers
     public class AuthController : ControllerBase
     {
         private readonly IAuthService _authService;
+        private readonly EmailAccountService _emailAccounts;
+        private readonly PasswordResetQueue _passwordResetQueue;
 
-        public AuthController(IAuthService authService)
+        public AuthController(IAuthService authService, EmailAccountService emailAccounts, PasswordResetQueue passwordResetQueue)
         {
             _authService = authService;
+            _emailAccounts = emailAccounts;
+            _passwordResetQueue = passwordResetQueue;
+        }
+
+        [HttpPost("complete-registration")]
+        [EnableRateLimiting("email-auth")]
+        [ProducesResponseType(StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+        public async Task<IActionResult> CompleteRegistrationAsync([FromBody] CompleteRegistrationDto dto, CancellationToken ct)
+        {
+            var result = await _emailAccounts.CompleteRegistrationAsync(dto, ct);
+            return result switch
+            {
+                EmailAccountResult.Success => StatusCode(StatusCodes.Status201Created),
+                EmailAccountResult.LoginTaken => Conflict(new { Code = "login_taken" }),
+                EmailAccountResult.EmailTaken => Conflict(new { Code = "email_taken" }),
+                EmailAccountResult.InvalidPassword => BadRequest(new { Code = "invalid_password" }),
+                EmailAccountResult.InvalidProfile => BadRequest(new { Code = "invalid_profile" }),
+                _ => BadRequest(new { Code = "invalid_token" })
+            };
+        }
+
+        [HttpPost("forgot-password")]
+        [EnableRateLimiting("email-auth")]
+        [ProducesResponseType(StatusCodes.Status202Accepted)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+        public IActionResult ForgotPassword([FromBody] ForgotPasswordDto dto)
+        {
+            if (!_passwordResetQueue.TryEnqueue(dto.Email))
+            {
+                return StatusCode(StatusCodes.Status429TooManyRequests);
+            }
+
+            return Accepted(new { Message = "Если аккаунт существует, мы отправили письмо." });
+        }
+
+        [HttpPost("reset-password")]
+        [EnableRateLimiting("email-auth")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+        public async Task<IActionResult> ResetPasswordAsync([FromBody] ResetPasswordDto dto, CancellationToken ct)
+        {
+            var result = await _emailAccounts.ResetPasswordAsync(dto, ct);
+            return result switch
+            {
+                EmailAccountResult.Success => NoContent(),
+                EmailAccountResult.InvalidPassword => BadRequest(new { Code = "invalid_password" }),
+                _ => BadRequest(new { Code = "invalid_token" })
+            };
         }
 
         [HttpPost("login")]

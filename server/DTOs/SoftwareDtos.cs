@@ -43,6 +43,7 @@ namespace server.DTOs
         public string? TechStack { get; set; }
         public Guid OwnerId { get; set; }
         public string OwnerName { get; set; } = string.Empty;
+        public string OwnerLogin { get; set; } = string.Empty;
         public bool IsInMyList { get; set; }
         public int ComponentsCount { get; set; }
         public int ReleasesCount { get; set; }
@@ -87,6 +88,7 @@ namespace server.DTOs
         public string? TechStack { get; set; }
         public Guid OwnerId { get; set; }
         public string OwnerName { get; set; } = string.Empty;
+        public string OwnerLogin { get; set; } = string.Empty;
         public bool IsInMyList { get; set; }
         public int OpenTicketsCount { get; set; }
         public List<ComponentDto> Components { get; set; } = new();
