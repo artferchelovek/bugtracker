@@ -1,7 +1,7 @@
 import styles from "./Header.module.css";
 import type { User } from "../../logic/auth.ts";
 import { useNavigate } from "react-router";
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import { type Project, project } from "../../logic/project.ts";
 import Modal from "../Modal/Modal.tsx";
 import Button from "../Button/Button.tsx";
@@ -19,6 +19,10 @@ interface SearchProps {
   style?: CSSProperties;
   value?: string;
   onValueChange?: (value: string) => void;
+}
+
+function formatProjectName({ owner_name, name }: Project) {
+  return owner_name ? `${owner_name}/${name}` : name;
 }
 
 export function Search({
@@ -51,10 +55,13 @@ export function Search({
 function AddProjectList(props: {
   canCreate: boolean;
   onClose: () => void;
-  onCreated: (project: Project) => void;
+  onAdded: (project: Project) => void;
 }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [isCreating, setIsCreating] = useState(false);
+  const [projectToAdd, setProjectToAdd] = useState<Project | null>(null);
+  const [isAdding, setIsAdding] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const getAllProjects = async () => {
@@ -64,54 +71,93 @@ function AddProjectList(props: {
           (a, b) => Number(b.is_in_my_list) - Number(a.is_in_my_list),
         );
         setProjects(sortedProjects);
-      } catch (e) {
-        console.error(e);
+      } catch {
+        setError("Не удалось загрузить проекты.");
       }
     };
 
     getAllProjects();
   }, []);
 
+  async function addProject() {
+    if (!projectToAdd || isAdding) return;
+
+    setIsAdding(true);
+    setError("");
+    try {
+      await project.addToMyList(projectToAdd.id);
+      props.onAdded({ ...projectToAdd, is_in_my_list: true });
+    } catch {
+      setError("Не удалось добавить проект. Попробуйте ещё раз.");
+      setIsAdding(false);
+    }
+  }
+
   if (isCreating) {
     return (
       <Modal title="Создать проект" onClose={props.onClose}>
         <CreateProjectForm
           onBack={() => setIsCreating(false)}
-          onCreated={props.onCreated}
+          onCreated={props.onAdded}
         />
       </Modal>
     );
   }
 
   return (
-    <Modal onClose={props.onClose}>
+    <Modal
+      ariaLabel="Добавить проект"
+      onClose={props.onClose}
+      onCancel={(event) => {
+        if (isAdding) event.preventDefault();
+      }}
+    >
       <Search textPlaceholder="поиск проекта" />
       {projects.map((project) => (
-        <div
+        <button
+          type="button"
           className={`${styles.project} ${project.is_in_my_list ? styles.selected : ""}`}
           key={project.id}
+          disabled={project.is_in_my_list || isAdding}
+          aria-pressed={projectToAdd?.id === project.id}
+          onClick={() => setProjectToAdd(project)}
         >
-          <div className={styles.left}>
+          <span className={styles.left}>
             <span className={`material-symbols-outlined ${styles.logo}`}>
               folder
             </span>
-            <p>
+            <span className={styles.projectInfo}>
               <span>{project.name}</span>
               <span>Стек: {project.tech_stack}</span>
               <span>Почта: {project.contact_email}</span>
-            </p>
-          </div>
+            </span>
+          </span>
 
-          <p className={styles.ownerName}>{project.owner_name}</p>
-        </div>
+          <span className={styles.ownerName}>{project.owner_name}</span>
+        </button>
       ))}
+      {error && (
+        <p className={styles.formError} role="alert">
+          {error}
+        </p>
+      )}
       <div className={styles.buttons}>
         {props.canCreate && (
-          <Button onClick={() => setIsCreating(true)}>Создать проект</Button>
+          <Button disabled={isAdding} onClick={() => setIsCreating(true)}>
+            Создать проект
+          </Button>
         )}
         <div>
-          <Button variant="primary">Добавить</Button>
-          <Button variant="secondary">Отменить</Button>
+          <Button disabled={!projectToAdd || isAdding} onClick={addProject}>
+            {isAdding ? "Добавляем…" : "Добавить"}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={isAdding}
+            onClick={props.onClose}
+          >
+            Отменить
+          </Button>
         </div>
       </div>
     </Modal>
@@ -131,6 +177,9 @@ export default function Header({
     (item) => item.id === selectedProjectId,
   );
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isProjectMenuOpen, setIsProjectMenuOpen] = useState(false);
+  const projectMenuId = useId();
+  const projectToggleRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const getProjects = async () => {
@@ -151,40 +200,63 @@ export default function Header({
           BUGTRACKER
         </p>
 
-        <details className={styles.projectSelect}>
-          <summary className={styles.projectList}>
-            {selectedProject?.name || "Не выбран"}
-            <span className="material-symbols-outlined">expand_more</span>
-          </summary>
-          <div className={styles.projectOptions}>
+        <div
+          className={styles.projectSelect}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && isProjectMenuOpen) {
+              setIsProjectMenuOpen(false);
+              projectToggleRef.current?.focus();
+            }
+          }}
+        >
+          <button
+            ref={projectToggleRef}
+            className={styles.projectList}
+            type="button"
+            aria-expanded={isProjectMenuOpen}
+            aria-controls={projectMenuId}
+            onClick={() => setIsProjectMenuOpen((open) => !open)}
+          >
+            {selectedProject ? formatProjectName(selectedProject) : "Не выбран"}
+            <span className="material-symbols-outlined" aria-hidden="true">
+              expand_more
+            </span>
+          </button>
+          <div
+            id={projectMenuId}
+            className={styles.projectOptions}
+            hidden={!isProjectMenuOpen}
+          >
             {projects.map((item) => (
               <button
                 key={item.id}
                 className={styles.projectOption}
                 type="button"
-                onClick={(event) => {
+                onClick={() => {
                   localStorage.setItem("selectedProject", item.id);
-                  event.currentTarget
-                    .closest("details")
-                    ?.removeAttribute("open");
+                  setIsProjectMenuOpen(false);
                   if (ticketProjectId) navigate("/tickets");
                   else window.location.reload();
                 }}
               >
-                <span className="material-symbols-outlined">folder</span>
-                {item.name}
+                {formatProjectName(item)}
               </button>
             ))}
-            <button
-              className={styles.projectOption}
-              type="button"
-              onClick={() => setIsModalOpen(true)}
-            >
-              <span className="material-symbols-outlined">add</span>Добавить
-              проект
-            </button>
+            {user.role !== "Admin" && (
+              <button
+                className={styles.projectOption}
+                type="button"
+                onClick={() => {
+                  setIsProjectMenuOpen(false);
+                  setIsModalOpen(true);
+                }}
+              >
+                <span className="material-symbols-outlined">add</span>Добавить
+                проект
+              </button>
+            )}
           </div>
-        </details>
+        </div>
       </div>
 
       <Search textPlaceholder="поиск тикетов" {...ticketSearch} />
@@ -200,8 +272,11 @@ export default function Header({
         <AddProjectList
           canCreate={user.role === "Tester"}
           onClose={() => setIsModalOpen(false)}
-          onCreated={(createdProject) => {
-            setProjects((current) => [...current, createdProject]);
+          onAdded={(addedProject) => {
+            setProjects((current) => [
+              ...current.filter(({ id }) => id !== addedProject.id),
+              addedProject,
+            ]);
             setIsModalOpen(false);
           }}
         />

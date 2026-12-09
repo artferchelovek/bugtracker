@@ -19,6 +19,8 @@
 
         .projectSelect {
             position: relative;
+            align-self: flex-start;
+            width: fit-content;
             margin: 2px 0;
         }
 
@@ -27,8 +29,8 @@
             align-items: center;
             justify-content: space-between;
             gap: 12px;
+            width: 100%;
             min-width: 110px;
-            max-width: 200px;
             padding: 4px 8px;
             border: 2px solid var(--md-sys-color-outline-variant);
             border-radius: 5px;
@@ -37,19 +39,19 @@
             font-size: 14px;
             font-family: 'JetBrains Mono', monospace;
             cursor: pointer;
-            list-style: none;
-        }
-
-        .projectList::-webkit-details-marker {
-            display: none;
+            text-align: left;
         }
 
         .projectList span {
             font-size: 20px;
         }
 
-        .projectSelect[open] .projectList span {
-            transform: rotate(180deg);
+        .projectList[aria-expanded="true"] {
+            border-radius: 5px 5px 0 0;
+
+            span {
+                transform: rotate(180deg);
+            }
         }
 
         .projectList:focus-visible,
@@ -60,13 +62,15 @@
 
         .projectOptions {
             position: absolute;
-            top: calc(100% + 4px);
+            top: 100%;
             left: 0;
             z-index: 10;
-            min-width: 100%;
+            box-sizing: border-box;
+            width: 100%;
             padding: 4px;
             border: 2px solid var(--md-sys-color-outline-variant);
-            border-radius: 5px;
+            border-top: none;
+            border-radius: 0 0 5px 5px;
             background: var(--md-sys-color-secondary-container);
             color: var(--md-sys-color-on-secondary-container);
             box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
@@ -84,9 +88,12 @@
             color: var(--md-sys-color-on-secondary-container);
             font: 14px 'JetBrains Mono', monospace;
             text-align: left;
-            white-space: nowrap;
+            overflow-wrap: anywhere;
             cursor: pointer;
 
+            > span {
+                flex: none;
+            }
         }
 
         .projectOption:hover {
@@ -129,7 +136,20 @@
     background: var(--md-sys-color-surface);
     color: var(--md-sys-color-on-surface-variant);
     padding: 5px;
+    border: 0;
     border-radius: 5px;
+    font: inherit;
+    text-align: left;
+
+    &:enabled {
+        cursor: pointer;
+    }
+
+    &[aria-pressed="true"] {
+        background: var(--md-sys-color-secondary-container);
+        outline: 2px solid var(--md-sys-color-primary);
+        outline-offset: -2px;
+    }
 
     .ownerName {
         font: var(--md-sys-typescale-body-small);
@@ -146,7 +166,7 @@
             color: var(--md-sys-color-on-surface);
         }
 
-        p {
+        .projectInfo {
             display: flex;
             flex-direction: column;
 
@@ -170,7 +190,7 @@
             }
         }
 
-        p {
+        .projectInfo {
             span:first-child {
                 color: var(--md-sys-color-on-surface-variant);
             }

@@ -44,6 +44,10 @@ export interface ProjectDetails extends ProjectBase {
 export type ProjectDeveloper = Pick<User, "id" | "full_name">;
 
 export const project = {
+  addToMyList: async (id: string) => {
+    await api.post(`/software/${id}/my-list`);
+  },
+
   create: async (data: {
     Name: string;
     ContactEmail: string | null;
@@ -97,7 +101,7 @@ export const project = {
     return await api
       .get<Project[]>("/software", {
         params: {
-          myOnly: true,
+          my_only: true,
         },
       })
       .then((res) => {
@@ -109,7 +113,7 @@ export const project = {
     return await api
       .get<Project[]>("/software", {
         params: {
-          myOnly: false,
+          my_only: false,
         },
       })
       .then((res) => {
