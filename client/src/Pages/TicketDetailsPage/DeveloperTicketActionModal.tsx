@@ -1,6 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Button from "../../Components/Button/Button.tsx";
 import Modal from "../../Components/Modal/Modal.tsx";
+import GitHubPullRequestPicker from "../../Components/GitHub/GitHubPullRequestPicker.tsx";
+import type { GitHubPullRequest } from "../../logic/github.ts";
+import { project } from "../../logic/project.ts";
 import {
   ticket,
   type TicketAttachment,
@@ -41,6 +44,11 @@ export default function DeveloperTicketActionModal({
   const [environments, setEnvironments] =
     useState<TicketOptions["environments"]>();
   const [environmentError, setEnvironmentError] = useState("");
+  const [hasRepository, setHasRepository] = useState(false);
+  const [manualLink, setManualLink] = useState(false);
+  const [selectedPull, setSelectedPull] = useState<GitHubPullRequest | null>(
+    null,
+  );
   const [reason, setReason] =
     useState<TicketRejectionReason>("CANNOT_REPRODUCE");
   const [files, setFiles] = useState<File[]>([]);
@@ -61,6 +69,15 @@ export default function DeveloperTicketActionModal({
         if (!controller.signal.aborted)
           setEnvironmentError("Не удалось загрузить список окружений.");
       });
+    void project
+      .getProjectById(projectId, controller.signal)
+      .then(({ github_repository }) => {
+        if (!controller.signal.aborted)
+          setHasRepository(Boolean(github_repository));
+      })
+      .catch(() => {
+        // The manual URL stays available if repository details could not load.
+      });
     return () => controller.abort();
   }, [isReview, projectId]);
 
@@ -80,6 +97,7 @@ export default function DeveloperTicketActionModal({
     : "";
   const title = isReview ? "Отправить на проверку" : "Отклонить тикет";
   const isDuplicate = reason === "DUPLICATE";
+  const choosePull = isReview && hasRepository && !manualLink;
 
   function addFiles(list: FileList | null) {
     if (!list || saving) return;
@@ -108,7 +126,15 @@ export default function DeveloperTicketActionModal({
       ? read("duplicate").match(duplicateIdPattern)?.[1]
       : undefined;
 
-    if (isReview && (!/^https?:\/\//i.test(link) || !URL.canParse(link))) {
+    if (choosePull && !selectedPull) {
+      setError("Выберите PR.");
+      return;
+    }
+    if (
+      isReview &&
+      !choosePull &&
+      (!/^https?:\/\//i.test(link) || !URL.canParse(link))
+    ) {
       setError(
         "Вставьте ссылку на MR или PR, начинающуюся с http:// или https://.",
       );
@@ -148,7 +174,9 @@ export default function DeveloperTicketActionModal({
 
       const updated = isReview
         ? await ticket.submitFix(projectId, details.id, {
-            mr_commit_url: link,
+            ...(choosePull && selectedPull
+              ? { github_pull_request_number: selectedPull.number }
+              : { mr_commit_url: link }),
             verified_on_env_id: environment,
           })
         : await ticket.reject(projectId, details.id, {
@@ -194,17 +222,38 @@ export default function DeveloperTicketActionModal({
         <fieldset disabled={saving}>
           {isReview ? (
             <>
-              <label>
-                Ссылка на MR / PR
-                <input
-                  name="mr"
-                  type="url"
-                  maxLength={1000}
-                  placeholder="https://…"
-                  required
-                  autoFocus
+              {hasRepository && (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setManualLink(!manualLink);
+                    setError("");
+                  }}
+                >
+                  {choosePull
+                    ? "Ввести ссылку вручную"
+                    : "Выбрать PR из репозитория"}
+                </Button>
+              )}
+              {choosePull ? (
+                <GitHubPullRequestPicker
+                  projectId={projectId}
+                  selected={selectedPull}
+                  onChange={setSelectedPull}
                 />
-              </label>
+              ) : (
+                <label>
+                  Ссылка на MR / PR
+                  <input
+                    name="mr"
+                    type="url"
+                    maxLength={1000}
+                    placeholder="https://…"
+                    required
+                    autoFocus
+                  />
+                </label>
+              )}
               <label>
                 Окружение проверки
                 <select

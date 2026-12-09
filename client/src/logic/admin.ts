@@ -14,6 +14,10 @@ export interface ICreateUserForm {
   role: Exclude<User["role"], "Admin">;
 }
 
+export type UserUpdate = Partial<
+  Pick<User, "login" | "full_name" | "email" | "position">
+>;
+
 export const admin = {
   getUsers: async () => {
     return await api.get<User[]>("/admin/users");
@@ -27,8 +31,8 @@ export const admin = {
     await api.post("/admin/invitations", { email, role });
   },
 
-  async updatePosition(id: string, position: string) {
-    const response = await api.put<User>(`/admin/users/${id}`, { position });
+  async updateUser(id: string, changes: UserUpdate) {
+    const response = await api.put<User>(`/admin/users/${id}`, changes);
     return response.data;
   },
 };

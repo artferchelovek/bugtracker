@@ -23,7 +23,7 @@
             align-items: center;
             gap: 5px;
 
-            span {
+            > span:first-child {
                 font-size: 18px;
                 color: inherit;
             }
@@ -35,7 +35,7 @@
                 font: var(--md-sys-typescale-body-large);
                 font-weight: bold;
 
-                span {
+                > span:first-child {
                     font-size: 24px;
                     color: inherit;
                 }
@@ -47,7 +47,7 @@
                 padding: 5px;
                 opacity: .95;
 
-                span {
+                > span:first-child {
                     font-size: 24px;
                     color: inherit;
                 }
@@ -59,9 +59,73 @@
             padding: 2px;
             transition: .2s;
 
-            span {
+            > span:first-child {
                 font-size: 22px;
             }
+        }
+    }
+}
+
+.mobileMenu,
+.shortLabel {
+    display: none;
+}
+
+.withNavigation {
+    --workspace-nav-height: 60px;
+}
+
+@media (max-width: 800px) {
+    .withNavigation {
+        padding-bottom: calc(var(--workspace-nav-height) + env(safe-area-inset-bottom));
+    }
+
+    .sideMenu {
+        display: none;
+    }
+
+    .mobileMenu {
+        position: fixed;
+        z-index: 20;
+        inset: auto 0 0;
+        box-sizing: border-box;
+        display: grid;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-auto-flow: column;
+        min-height: calc(var(--workspace-nav-height) + env(safe-area-inset-bottom));
+        padding: 3px 4px max(3px, env(safe-area-inset-bottom));
+        padding-left: max(4px, env(safe-area-inset-left));
+        padding-right: max(4px, env(safe-area-inset-right));
+        border-top: 1px solid var(--md-sys-color-outline-variant);
+        background: var(--md-sys-color-surface-container-lowest);
+
+        .menuLabel {
+            display: grid;
+            place-content: center;
+            justify-items: center;
+            gap: 2px;
+            min-height: 52px;
+            border: 0;
+            border-radius: 5px;
+            background: transparent;
+            color: var(--md-sys-color-on-surface-variant);
+            font: var(--md-sys-typescale-label-small);
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .active {
+            background: var(--md-sys-color-primary-container);
+            color: var(--md-sys-color-on-primary-container);
+            font-weight: var(--md-ref-typeface-weight-bold);
+        }
+
+        .shortLabel {
+            display: inline;
+        }
+
+        .fullLabel:has(+ .shortLabel) {
+            display: none;
         }
     }
 }

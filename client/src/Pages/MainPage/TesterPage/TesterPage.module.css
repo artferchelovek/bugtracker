@@ -354,3 +354,57 @@
         opacity: 0.6;
     }
 }
+
+@media (max-width: 800px) {
+    .projectPage {
+        padding: 8px 12px 12px;
+    }
+
+    .projectPage > h1 {
+        padding-inline: 0;
+    }
+
+    .projectPage .card h2 {
+        font: var(--md-sys-typescale-title-large);
+        font-weight: var(--md-ref-typeface-weight-bold);
+    }
+
+    .columns > .metadata {
+        grid-row: 1;
+        padding: 10px 12px;
+        gap: 5px;
+    }
+
+    .card :is(button, .sectionLink, input, select) {
+        min-height: 44px;
+        box-sizing: border-box;
+    }
+
+    .card .sectionLink {
+        align-items: center;
+        padding-inline: 10px;
+    }
+
+    .sectionActions,
+    .directoryTools {
+        width: 100%;
+    }
+
+    .directoryTools input {
+        width: 100%;
+    }
+
+    .directoryTools select,
+    .directoryTools input,
+    .pageJump input {
+        font-size: 16px;
+    }
+
+    .pageJump {
+        flex-wrap: wrap;
+    }
+
+    .sort {
+        flex-wrap: wrap;
+    }
+}

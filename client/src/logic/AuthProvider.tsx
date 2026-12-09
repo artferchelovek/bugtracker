@@ -51,8 +51,15 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false);
   };
 
+  const refreshUser = async () => {
+    const token = localStorage.getItem("accessToken");
+    if (!token) return;
+    const currentUser = await auth.me();
+    if (localStorage.getItem("accessToken") === token) setUser(currentUser);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, signOut }}>
+    <AuthContext.Provider value={{ user, loading, signIn, refreshUser, signOut }}>
       {children}
     </AuthContext.Provider>
   );

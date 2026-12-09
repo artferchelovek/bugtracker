@@ -112,10 +112,12 @@ export interface TicketInput {
 
 export type TicketUpdate = Omit<TicketInput, "is_draft">;
 
-export interface TicketFixInput {
-  mr_commit_url: string;
+export type TicketFixInput = {
   verified_on_env_id: string;
-}
+} & (
+  | { mr_commit_url: string; github_pull_request_number?: never }
+  | { github_pull_request_number: number; mr_commit_url?: never }
+);
 
 export interface TicketRejectionInput {
   rejection_reason: TicketRejectionReason;
@@ -179,6 +181,20 @@ export const ticket = {
     const response = await api.post<TicketDetails>(
       `/software/${projectId}/tickets/${ticketId}/reject`,
       input,
+    );
+    return response.data;
+  },
+  async acceptFix(projectId: string, ticketId: string, releaseId: string) {
+    const response = await api.post<TicketDetails>(
+      `/software/${projectId}/tickets/${ticketId}/verify/close`,
+      { fixed_in_release_id: releaseId },
+    );
+    return response.data;
+  },
+  async returnForRework(projectId: string, ticketId: string, reason: string) {
+    const response = await api.post<TicketDetails>(
+      `/software/${projectId}/tickets/${ticketId}/verify/return`,
+      { reason_text: reason },
     );
     return response.data;
   },

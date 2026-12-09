@@ -1,5 +1,6 @@
 import { api } from "./api.ts";
 import type { User } from "./auth.ts";
+import type { GitHubRepository } from "./github.ts";
 
 interface ProjectBase {
   id: string;
@@ -11,9 +12,11 @@ interface ProjectBase {
   owner_login?: string | null;
   is_in_my_list: boolean;
   open_tickets_count: number;
+  github_repository?: GitHubRepository | null;
 }
 
 export interface Project extends ProjectBase {
+  can_access?: boolean;
   components_count: number;
   releases_count: number;
   environments_count: number;
@@ -50,10 +53,11 @@ export const project = {
   },
 
   create: async (data: {
-    Name: string;
-    ContactEmail: string | null;
-    TechStack: string | null;
-    DeveloperIds?: string[];
+    name: string;
+    contact_email: string | null;
+    tech_stack: string | null;
+    developer_ids?: string[];
+    github_repository_id?: number;
   }) => {
     const response = await api.post<Project>("/software", data);
     return response.data;

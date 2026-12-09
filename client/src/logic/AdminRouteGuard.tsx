@@ -7,13 +7,27 @@ const publicAccountPaths = new Set([
   "/registration",
   "/forgot-password",
   "/reset-password",
+  "/profile",
 ]);
 
 export default function AdminRouteGuard({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
 
   if (loading) return null;
+
+  const githubResult = new URLSearchParams(search).get("github_link");
+  if (user && githubResult && pathname.replace(/\/$/, "") !== "/profile") {
+    return (
+      <Navigate
+        to={{
+          pathname: "/profile",
+          search: new URLSearchParams({ github_link: githubResult }).toString(),
+        }}
+        replace
+      />
+    );
+  }
 
   if (
     isAdmin(user) &&

@@ -95,3 +95,25 @@
 @media (max-width: 390px) {
     .pair { grid-template-columns: minmax(0, 1fr); }
 }
+
+@media (max-width: 800px) {
+    .layout {
+        padding: clamp(16px, 6dvh, 60px) 12px 24px;
+    }
+
+    .field :is(input, select) {
+        min-height: 44px;
+        font: var(--md-sys-typescale-body-large);
+    }
+
+    .panel button[type="submit"],
+    .primaryLink {
+        min-height: 44px;
+    }
+
+    .footer .link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+}

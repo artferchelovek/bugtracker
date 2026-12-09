@@ -337,7 +337,11 @@ export default function TicketDiscussion({
   }
 
   return (
-    <section className={styles.discussion} aria-labelledby="discussion-title">
+    <section
+      id="ticket-discussion"
+      className={styles.discussion}
+      aria-labelledby="discussion-title"
+    >
       <div className={styles.heading}>
         <h2 id="discussion-title">Обсуждение</h2>
         <label className={styles.sort}>

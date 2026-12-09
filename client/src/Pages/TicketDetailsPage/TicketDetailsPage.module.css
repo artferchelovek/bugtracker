@@ -448,3 +448,105 @@ dialog:has(> .rejectionForm) {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.mobileSectionLink {
+    display: none;
+}
+
+@media (min-width: 901px) {
+    .columns > .detailsStack {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .columns > .metadataCard {
+        grid-column: 2;
+        grid-row: 1;
+    }
+}
+
+@media (min-width: 801px) and (max-width: 900px) {
+    .columns > .metadataCard {
+        grid-row: 2;
+    }
+}
+
+@media (max-width: 800px) {
+    .main {
+        padding: 8px 12px 16px;
+        gap: 10px;
+    }
+
+    .back {
+        min-height: 44px;
+    }
+
+    .heading {
+        padding: 12px;
+        border-radius: 5px;
+        background: var(--md-sys-color-surface-container-lowest);
+
+        > .title {
+            width: 100%;
+        }
+
+        button {
+            min-height: 44px;
+        }
+    }
+
+    .actions > button {
+        min-height: 44px;
+    }
+
+    .ticketMenu summary {
+        width: 44px;
+        height: 44px;
+    }
+
+    .sections {
+        flex-wrap: nowrap;
+        gap: 6px;
+        min-width: 0;
+        overflow-x: auto;
+
+        a {
+            display: flex;
+            flex: none;
+            align-items: center;
+            min-height: 44px;
+            padding: 0 8px;
+            border-radius: 5px;
+            background: var(--md-sys-color-surface-container-lowest);
+        }
+    }
+
+    .card,
+    .details {
+        padding: 10px 12px;
+    }
+
+    .details h2 {
+        font: var(--md-sys-typescale-title-large);
+        font-weight: var(--md-ref-typeface-weight-bold);
+    }
+
+    .metadataCard {
+        gap: 4px;
+    }
+
+    .metadata {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+    }
+
+    .assignee button,
+    .file,
+    .logButton {
+        min-height: 44px;
+    }
+
+    .file .filePreview {
+        width: 46px;
+        height: 42px;
+    }
+}

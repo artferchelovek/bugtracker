@@ -1,5 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { isAxiosError } from "axios";
+import GitHubRepositoryPicker from "../GitHub/GitHubRepositoryPicker.tsx";
+import {
+  github,
+  githubError,
+  type GitHubRepository,
+} from "../../logic/github.ts";
 import {
   project,
   type Project,
@@ -25,12 +31,20 @@ export default function CreateProjectForm({
   const [developersError, setDevelopersError] = useState(false);
   const [developerSearch, setDeveloperSearch] = useState("");
   const [developerPage, setDeveloperPage] = useState(0);
-  const [selectedDeveloperIds, setSelectedDeveloperIds] = useState<string[]>([]);
+  const [selectedDeveloperIds, setSelectedDeveloperIds] = useState<string[]>(
+    [],
+  );
+  const [githubPickerOpen, setGithubPickerOpen] = useState(false);
+  const [repository, setRepository] = useState<GitHubRepository | null>(null);
+  const [preview, setPreview] = useState<{ id: number; techStack: string }>();
+  const [previewError, setPreviewError] = useState("");
+  const repositoryId = repository?.id;
 
   const search = developerSearch.trim().toLocaleLowerCase();
-  const filteredDevelopers = developers?.filter((developer) =>
-    developer.full_name.toLocaleLowerCase().includes(search),
-  ) ?? [];
+  const filteredDevelopers =
+    developers?.filter((developer) =>
+      developer.full_name.toLocaleLowerCase().includes(search),
+    ) ?? [];
   const pageCount = Math.ceil(filteredDevelopers.length / DEVELOPERS_PER_PAGE);
   const firstDeveloper = developerPage * DEVELOPERS_PER_PAGE;
   const visibleDevelopers = filteredDevelopers.slice(
@@ -49,13 +63,32 @@ export default function CreateProjectForm({
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    if (!repositoryId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void github
+      .getPreview(repositoryId, signal)
+      .then(({ tech_stack }) => {
+        if (!signal.aborted)
+          setPreview({ id: repositoryId, techStack: tech_stack });
+      })
+      .catch((error: unknown) => {
+        if (!signal.aborted)
+          setPreviewError(
+            githubError(error, "Не удалось загрузить данные репозитория."),
+          );
+      });
+    return () => controller.abort();
+  }, [repositoryId]);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSubmitting) return;
 
     const fields = new FormData(event.currentTarget);
     const name = String(fields.get("name") ?? "").trim();
-    if (!name) {
+    if (!name && !repository) {
       setError("Укажи название проекта.");
       return;
     }
@@ -64,17 +97,23 @@ export default function CreateProjectForm({
     setIsSubmitting(true);
     try {
       const createdProject = await project.create({
-        Name: name,
-        ContactEmail: String(fields.get("email") ?? "").trim() || null,
-        TechStack: String(fields.get("techStack") ?? "").trim() || null,
-        DeveloperIds: selectedDeveloperIds,
+        name,
+        contact_email: String(fields.get("email") ?? "").trim() || null,
+        tech_stack: String(fields.get("techStack") ?? "").trim() || null,
+        developer_ids: selectedDeveloperIds,
+        github_repository_id: repositoryId,
       });
       onCreated(createdProject);
     } catch (e) {
       const message = isAxiosError<{ message?: string }>(e)
         ? e.response?.data?.message
         : undefined;
-      setError(message || "Не удалось создать проект. Попробуй ещё раз.");
+      setError(
+        githubError(
+          e,
+          message || "Не удалось создать проект. Попробуй ещё раз.",
+        ),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -82,9 +121,48 @@ export default function CreateProjectForm({
 
   return (
     <form className={styles.createProjectForm} onSubmit={handleSubmit}>
+      <details
+        className={styles.developerSelect}
+        onToggle={(event) => setGithubPickerOpen(event.currentTarget.open)}
+      >
+        <summary>
+          <span>
+            {repository
+              ? repository.full_name
+              : "Репозиторий GitHub (необязательно)"}
+          </span>
+          <span
+            className={`material-symbols-outlined ${styles.repositoryArrow}`}
+            aria-hidden="true"
+          >
+            expand_more
+          </span>
+        </summary>
+        {githubPickerOpen && (
+          <GitHubRepositoryPicker
+            selected={repository}
+            disabled={isSubmitting}
+            onChange={(selected) => {
+              setRepository(selected);
+              setPreviewError("");
+            }}
+          />
+        )}
+        {previewError && (
+          <p className={styles.formError} role="status">
+            {previewError}
+          </p>
+        )}
+      </details>
       <label>
         Название проекта
-        <input name="name" required maxLength={200} autoFocus />
+        <input
+          name="name"
+          required={!repository}
+          placeholder={repository?.name}
+          maxLength={200}
+          autoFocus
+        />
       </label>
       <label>
         Контактная почта (необязательно)
@@ -92,7 +170,13 @@ export default function CreateProjectForm({
       </label>
       <label>
         Стек технологий (необязательно)
-        <input name="techStack" maxLength={500} />
+        <input
+          name="techStack"
+          placeholder={
+            preview?.id === repositoryId ? preview?.techStack : undefined
+          }
+          maxLength={500}
+        />
       </label>
       <details className={styles.developerSelect}>
         <summary>
@@ -127,9 +211,11 @@ export default function CreateProjectForm({
             <p role="status">Загрузка разработчиков…</p>
           )}
           {developers?.length === 0 && <p>Нет активных разработчиков.</p>}
-          {developers && developers.length > 0 && filteredDevelopers.length === 0 && (
-            <p role="status">Никого не нашли.</p>
-          )}
+          {developers &&
+            developers.length > 0 &&
+            filteredDevelopers.length === 0 && (
+              <p role="status">Никого не нашли.</p>
+            )}
           {visibleDevelopers.map((developer) => (
             <label key={developer.id}>
               <input
@@ -156,7 +242,9 @@ export default function CreateProjectForm({
               >
                 Назад
               </Button>
-              <span aria-live="polite">{developerPage + 1} из {pageCount}</span>
+              <span aria-live="polite">
+                {developerPage + 1} из {pageCount}
+              </span>
               <Button
                 variant="secondary"
                 disabled={developerPage === pageCount - 1}
