@@ -53,6 +53,12 @@ export interface TicketListItem {
 
 export interface TicketListFilters {
   status?: TicketStatus;
+  priority?: TicketPriority;
+  component_id?: string;
+  assignee_id?: string;
+  reporter_id?: string;
+  active_only?: boolean;
+  overdue?: boolean;
   assigned_to_me?: boolean;
   created_by_me?: boolean;
   search?: string;

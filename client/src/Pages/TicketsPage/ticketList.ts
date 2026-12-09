@@ -3,6 +3,10 @@ import {
   type TicketListFilters,
   type TicketListItem,
 } from "../../logic/ticket.ts";
+import {
+  buildTicketFilterParams,
+  type TicketFilters,
+} from "./ticketFilters.ts";
 
 const viewFilters = {
   created: { created_by_me: true },
@@ -15,18 +19,35 @@ const viewFilters = {
 
 export type TicketView = keyof typeof viewFilters;
 
+export function defaultTicketStatus(view: TicketView): TicketFilters["status"] {
+  if (view === "all") return "active";
+  if (view === "review" || view === "rejected") return viewFilters[view].status;
+  return "";
+}
+
 export async function loadTicketView(
   projectId: string,
   userId: string,
   view: TicketView,
   search: string,
   signal: AbortSignal,
+  filters: TicketFilters = {},
 ) {
-  const rows = await ticket.getAll(
+  const allRows = await ticket.getAll(
     projectId,
-    { ...viewFilters[view], search: search || undefined },
+    {
+      ...buildTicketFilterParams(filters),
+      ...viewFilters[view],
+      search: search || undefined,
+    },
     signal,
   );
+  const rows =
+    filters.deadline === "none"
+      ? allRows.filter((row) => row.deadline === null)
+      : filters.deadline === "scheduled"
+        ? allRows.filter((row) => row.deadline !== null)
+        : allRows;
 
   if (view !== "branches" && view !== "rejected") return rows;
 
