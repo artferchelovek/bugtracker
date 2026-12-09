@@ -11,12 +11,15 @@ namespace server.Services
         private readonly ISoftwareRepository _repository;
         private readonly IAttachmentStorage _attachmentStorage;
         private readonly ILogger<SoftwareService> _logger;
+        private readonly GitHubProjectService _github;
 
-        public SoftwareService(ISoftwareRepository repository, IAttachmentStorage attachmentStorage, ILogger<SoftwareService> logger)
+        public SoftwareService(ISoftwareRepository repository, IAttachmentStorage attachmentStorage,
+            ILogger<SoftwareService> logger, GitHubProjectService github)
         {
             _repository = repository;
             _attachmentStorage = attachmentStorage;
             _logger = logger;
+            _github = github;
         }
 
         public async Task DeleteSoftwareAsync(Guid softwareId, Guid currentUserId)
@@ -37,7 +40,7 @@ namespace server.Services
             }
         }
 
-        public async Task<SoftwareDto> CreateSoftwareAsync(CreateSoftwareDto dto, Guid currentUserId)
+        public async Task<SoftwareDto> CreateSoftwareAsync(CreateSoftwareDto dto, Guid currentUserId, CancellationToken ct = default)
         {
             var creator = await _repository.GetUserByIdAsync(currentUserId);
             if (creator == null || !creator.IsActive)
@@ -50,12 +53,16 @@ namespace server.Services
                 throw new UnauthorizedAccessException("Только тестировщик может создавать программное обеспечение.");
             }
 
-            if (string.IsNullOrWhiteSpace(dto.Name))
+            var preview = dto.GitHubRepositoryId is long repositoryId
+                ? await _github.GetPreviewAsync(repositoryId, currentUserId, ct)
+                : null;
+            var name = string.IsNullOrWhiteSpace(dto.Name) ? preview?.Repository.Name : dto.Name;
+            if (string.IsNullOrWhiteSpace(name))
             {
                 throw new ArgumentException("Название программного обеспечения обязательно.");
             }
 
-            var trimmedName = dto.Name.Trim();
+            var trimmedName = name.Trim();
             if (trimmedName.Length > 200)
             {
                 throw new ArgumentException("Название не может превышать 200 символов.");
@@ -71,7 +78,8 @@ namespace server.Services
                 Id = Guid.NewGuid(),
                 Name = trimmedName,
                 ContactEmail = dto.ContactEmail?.Trim() ?? string.Empty,
-                TechStack = dto.TechStack?.Trim() ?? string.Empty,
+                TechStack = dto.TechStack?.Trim() ?? preview?.TechStack ?? string.Empty,
+                GitHubRepositoryId = preview?.Repository.Id,
                 OwnerId = currentUserId,
                 Owner = creator
             };
@@ -92,6 +100,19 @@ namespace server.Services
                     if (!software.Members.Any(m => m.Id == dev.Id))
                     {
                         software.Members.Add(dev);
+                    }
+                }
+            }
+
+            if (preview != null)
+            {
+                var ids = await _github.GetContributorIdsAsync(preview.Repository, currentUserId, ct);
+                var contributors = await _repository.GetActiveTeamMembersByIdsAsync(ids);
+                foreach (var contributor in contributors)
+                {
+                    if (!software.Members.Any(m => m.Id == contributor.Id))
+                    {
+                        software.Members.Add(contributor);
                     }
                 }
             }
@@ -142,6 +163,8 @@ namespace server.Services
                 OwnerId = software.OwnerId,
                 OwnerName = creator.FullName,
                 OwnerLogin = creator.Login,
+                CanDelete = true,
+                GitHubRepository = preview?.Repository,
                 IsInMyList = true,
                 ComponentsCount = software.Components.Count,
                 ReleasesCount = software.Releases.Count,
@@ -150,21 +173,53 @@ namespace server.Services
             };
         }
 
-        public async Task<List<SoftwareDto>> GetSoftwaresAsync(bool myOnly, Guid currentUserId, string? search = null)
+        public async Task<List<SoftwareDto>> GetSoftwaresAsync(
+            bool myOnly, Guid currentUserId, string? search = null, CancellationToken ct = default)
         {
-            return await _repository.GetSoftwaresAsync(myOnly, currentUserId, search);
+            var softwares = await _repository.GetSoftwaresAsync(myOnly, currentUserId, search);
+            var visible = await _github.GetVisibleRepositoriesAsync(
+                softwares.Where(s => s.GitHubRepositoryId.HasValue).Select(s => s.GitHubRepositoryId!.Value), currentUserId, ct);
+            for (var index = 0; index < softwares.Count; index++)
+            {
+                var software = softwares[index];
+                if (software.GitHubRepositoryId is not long repositoryId)
+                {
+                    continue;
+                }
+
+                if (visible.TryGetValue(repositoryId, out var repository))
+                {
+                    software.GitHubRepository = repository;
+                }
+                else
+                {
+                    softwares[index] = new SoftwareDto
+                    {
+                        Id = software.Id,
+                        Name = software.Name,
+                        CanAccess = false,
+                        CanDelete = software.CanDelete
+                    };
+                }
+            }
+            return string.IsNullOrWhiteSpace(search) ? softwares : softwares
+                .Where(s => s.CanAccess || s.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
         }
 
-        public async Task<List<UserDto>> GetActiveDevelopersAsync()
+        public async Task<List<UserDto>> GetActiveDevelopersAsync(Guid currentUserId, CancellationToken ct = default)
         {
             var developers = await _repository.GetActiveDevelopersAsync();
-            var counts = await _repository.GetActiveTicketCountsAsync();
+            var linkedProjects = await _repository.GetLinkedRepositoryIdsAsync(ct);
+            var visible = await _github.GetVisibleRepositoriesAsync(linkedProjects.Values, currentUserId, ct);
+            var allowed = linkedProjects.Where(project => visible.ContainsKey(project.Value)).Select(project => project.Key).ToArray();
+
+            var counts = await _repository.GetActiveTicketCountsAsync(accessibleLinkedProjects: allowed);
             return developers
                 .Select(d => ToUserDto(d, counts.GetValueOrDefault(d.Id, 0)))
                 .ToList();
         }
 
-        public async Task<SoftwareDetailsDto?> GetSoftwareByIdAsync(Guid softwareId, Guid currentUserId)
+        public async Task<SoftwareDetailsDto?> GetSoftwareByIdAsync(Guid softwareId, Guid currentUserId, CancellationToken ct = default)
         {
             var software = await _repository.GetByIdWithDetailsAsync(softwareId);
             if (software == null)
@@ -174,6 +229,10 @@ namespace server.Services
 
             var openTicketsCount = await _repository.GetOpenTicketsCountAsync(softwareId);
             var counts = await _repository.GetActiveTicketCountsAsync(softwareId);
+            var githubRepository = software.GitHubRepositoryId is long repositoryId
+                ? await _github.GetVisibleRepositoryAsync(repositoryId, currentUserId, ct)
+                    ?? throw new UnauthorizedAccessException("Нет доступа к GitHub-репозиторию.")
+                : null;
 
             return new SoftwareDetailsDto
             {
@@ -181,6 +240,7 @@ namespace server.Services
                 Name = software.Name,
                 ContactEmail = software.ContactEmail,
                 TechStack = software.TechStack,
+                GitHubRepository = githubRepository,
                 OwnerId = software.OwnerId,
                 OwnerName = software.Owner != null ? software.Owner.FullName : string.Empty,
                 OwnerLogin = software.Owner != null ? software.Owner.Login : string.Empty,

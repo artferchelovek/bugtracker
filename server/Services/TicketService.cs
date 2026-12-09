@@ -9,11 +9,13 @@ namespace server.Services
     {
         private readonly ITicketRepository _repository;
         private readonly IAttachmentStorage _attachmentStorage;
+        private readonly GitHubProjectService _github;
 
-        public TicketService(ITicketRepository repository, IAttachmentStorage attachmentStorage)
+        public TicketService(ITicketRepository repository, IAttachmentStorage attachmentStorage, GitHubProjectService github)
         {
             _repository = repository;
             _attachmentStorage = attachmentStorage;
+            _github = github;
         }
 
         public async Task<List<TicketListItemDto>> GetTicketsAsync(Guid softwareId, Guid currentUserId, TicketFilterDto filter)
@@ -332,7 +334,8 @@ namespace server.Services
             return MapToDetailsDto(updated!);
         }
 
-        public async Task<TicketDetailsDto> SubmitFixAsync(Guid softwareId, Guid ticketId, SubmitFixDto dto, Guid currentUserId)
+        public async Task<TicketDetailsDto> SubmitFixAsync(
+            Guid softwareId, Guid ticketId, SubmitFixDto dto, Guid currentUserId, CancellationToken ct = default)
         {
             var developer = await GetRequiredDeveloperAsync(currentUserId);
             var ticket = await GetRequiredTicketAsync(ticketId, softwareId, currentUserId);
@@ -349,7 +352,7 @@ namespace server.Services
             }
 
             var mrUrl = dto.MrCommitUrl?.Trim() ?? string.Empty;
-            if (!ValidateUrl(mrUrl) || mrUrl.Length > 1000)
+            if (mrUrl.Length > 0 && (!ValidateUrl(mrUrl) || mrUrl.Length > 1000))
             {
                 throw new ArgumentException("Указана некорректная ссылка на MR или коммит.");
             }
@@ -360,6 +363,7 @@ namespace server.Services
                 throw new ArgumentException("Указанное окружение не найдено в текущем проекте.");
             }
 
+            var pull = await _github.ResolveFixAsync(softwareId, currentUserId, mrUrl, dto.GitHubPullRequestNumber, ct);
             var now = DateTime.UtcNow;
             var commentText = string.IsNullOrWhiteSpace(dto.CommentText) ? null : dto.CommentText.Trim();
 
@@ -368,7 +372,8 @@ namespace server.Services
                 Id = Guid.NewGuid(),
                 TicketId = ticket.Id,
                 DeveloperId = developer.Id,
-                MrCommitUrl = mrUrl,
+                MrCommitUrl = pull.Url,
+                GitHubPullRequestAuthorId = pull.AuthorId,
                 VerifiedOnEnvId = verifiedEnv.Id,
                 CommentText = commentText,
                 SubmittedAt = now

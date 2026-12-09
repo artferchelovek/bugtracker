@@ -6,6 +6,7 @@ using server.Services;
 namespace server.Controllers
 {
     [ApiController]
+    [ServiceFilter(typeof(GitHubProjectAccessFilter))]
     [Route("api/software/{softwareId:guid}/tickets/{ticketId:guid}/comments")]
     [Authorize(Roles = "Tester,Developer")]
     public class CommentsController : ControllerBase

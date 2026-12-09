@@ -12,6 +12,9 @@ namespace server.DTOs
         public string Role { get; set; } = string.Empty;
         public bool IsActive { get; set; }
         public string? RegisteredByLogin { get; set; }
+        [JsonPropertyName("github_login")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? GitHubLogin { get; set; }
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public int? ActiveTicketsCount { get; set; }

@@ -57,7 +57,8 @@ namespace server.Services
                 Position = user.Position,
                 Role = user.Role.ToString(),
                 IsActive = user.IsActive,
-                RegisteredByLogin = user.RegisteredBy?.Login
+                RegisteredByLogin = user.RegisteredBy?.Login,
+                GitHubLogin = user.GitHubLogin
             };
         }
 

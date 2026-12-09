@@ -77,7 +77,8 @@ namespace server.Repositories
             if (!string.IsNullOrWhiteSpace(search))
             {
                 var trimmedSearch = search.Trim().ToLower();
-                query = query.Where(s => s.Name.ToLower().Contains(trimmedSearch) || (s.Owner != null && s.Owner.FullName.ToLower().Contains(trimmedSearch)));
+                query = query.Where(s => s.Name.ToLower().Contains(trimmedSearch)
+                    || (s.Owner != null && s.Owner.FullName.ToLower().Contains(trimmedSearch)));
             }
 
             return await query
@@ -86,6 +87,9 @@ namespace server.Repositories
                 {
                     Id = s.Id,
                     Name = s.Name,
+                    GitHubRepositoryId = s.GitHubRepositoryId,
+                    CanDelete = s.OwnerId == currentUserId && s.Owner != null
+                        && s.Owner.Role == UserRole.Tester && s.Owner.IsActive,
                     ContactEmail = s.ContactEmail,
                     TechStack = s.TechStack,
                     OwnerId = s.OwnerId,
@@ -109,7 +113,8 @@ namespace server.Repositories
                 .ToListAsync();
         }
 
-        public async Task<Dictionary<Guid, int>> GetActiveTicketCountsAsync(Guid? softwareId = null)
+        public async Task<Dictionary<Guid, int>> GetActiveTicketCountsAsync(
+            Guid? softwareId = null, Guid[]? accessibleLinkedProjects = null)
         {
             var query = _context.Tickets
                 .AsNoTracking()
@@ -119,11 +124,22 @@ namespace server.Repositories
             {
                 query = query.Where(t => t.SoftwareId == softwareId.Value);
             }
+            else
+            {
+                var allowed = accessibleLinkedProjects ?? Array.Empty<Guid>();
+                query = query.Where(t => t.Software!.GitHubRepositoryId == null || allowed.Contains(t.SoftwareId));
+            }
 
             return await query
                 .GroupBy(t => t.AssigneeId!.Value)
                 .Select(g => new { DeveloperId = g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.DeveloperId, x => x.Count);
+        }
+
+        public Task<Dictionary<Guid, long>> GetLinkedRepositoryIdsAsync(CancellationToken ct)
+        {
+            return _context.Softwares.Where(s => s.GitHubRepositoryId.HasValue)
+                .ToDictionaryAsync(s => s.Id, s => s.GitHubRepositoryId!.Value, ct);
         }
 
         public async Task<User?> GetUserByIdAsync(Guid userId)
@@ -138,6 +154,12 @@ namespace server.Repositories
             return await _context.Users.Where(u => u.Role == UserRole.Developer)
                 .Where(d => ids.Contains(d.Id) && d.IsActive)
                 .ToListAsync();
+        }
+
+        public Task<List<User>> GetActiveTeamMembersByIdsAsync(IEnumerable<Guid> ids)
+        {
+            return _context.Users.Where(u => ids.Contains(u.Id) && u.IsActive
+                && (u.Role == UserRole.Tester || u.Role == UserRole.Developer)).ToListAsync();
         }
 
         public void Add(Software software)

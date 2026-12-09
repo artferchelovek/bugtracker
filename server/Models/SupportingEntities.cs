@@ -12,6 +12,7 @@ namespace server.Models
         public User? Developer { get; set; }
 
         public string MrCommitUrl { get; set; } = string.Empty;
+        public long? GitHubPullRequestAuthorId { get; set; }
 
         public Guid VerifiedOnEnvId { get; set; }
         public Environment? VerifiedOn { get; set; }

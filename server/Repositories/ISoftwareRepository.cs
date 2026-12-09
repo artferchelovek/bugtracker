@@ -12,9 +12,11 @@ namespace server.Repositories
         Task<int> GetOpenTicketsCountAsync(Guid softwareId);
         Task<List<SoftwareDto>> GetSoftwaresAsync(bool myOnly, Guid currentUserId, string? search = null);
         Task<List<User>> GetActiveDevelopersAsync();
-        Task<Dictionary<Guid, int>> GetActiveTicketCountsAsync(Guid? softwareId = null);
+        Task<Dictionary<Guid, int>> GetActiveTicketCountsAsync(Guid? softwareId = null, Guid[]? accessibleLinkedProjects = null);
+        Task<Dictionary<Guid, long>> GetLinkedRepositoryIdsAsync(CancellationToken ct);
         Task<User?> GetUserByIdAsync(Guid userId);
         Task<List<User>> GetDevelopersByIdsAsync(IEnumerable<Guid> ids);
+        Task<List<User>> GetActiveTeamMembersByIdsAsync(IEnumerable<Guid> ids);
         void Add(Software software);
         void AddComponent(Component component);
         void AddRelease(Release release);

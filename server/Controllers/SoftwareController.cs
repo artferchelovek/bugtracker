@@ -6,6 +6,7 @@ using server.Services;
 namespace server.Controllers
 {
     [ApiController]
+    [ServiceFilter(typeof(GitHubProjectAccessFilter))]
     [Route("api/software")]
     [Authorize]
     public class SoftwareController : ControllerBase
@@ -25,7 +26,7 @@ namespace server.Controllers
             [FromQuery(Name = "search")] string? search = null)
         {
             var userId = GetCurrentUserId();
-            var result = await _service.GetSoftwaresAsync(myOnly, userId, search);
+            var result = await _service.GetSoftwaresAsync(myOnly, userId, search, HttpContext.RequestAborted);
             return Ok(result);
         }
 
@@ -36,7 +37,7 @@ namespace server.Controllers
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> GetActiveDevelopersAsync()
         {
-            var result = await _service.GetActiveDevelopersAsync();
+            var result = await _service.GetActiveDevelopersAsync(GetCurrentUserId(), HttpContext.RequestAborted);
             return Ok(result);
         }
 
@@ -47,7 +48,7 @@ namespace server.Controllers
         public async Task<IActionResult> GetSoftwareByIdAsync(Guid id)
         {
             var userId = GetCurrentUserId();
-            var result = await _service.GetSoftwareByIdAsync(id, userId);
+            var result = await _service.GetSoftwareByIdAsync(id, userId, HttpContext.RequestAborted);
             if (result == null)
             {
                 return NotFound(new { Message = "Программное обеспечение не найдено." });
@@ -66,7 +67,7 @@ namespace server.Controllers
             var userId = GetCurrentUserId();
             try
             {
-                var result = await _service.CreateSoftwareAsync(dto, userId);
+                var result = await _service.CreateSoftwareAsync(dto, userId, HttpContext.RequestAborted);
                 return StatusCode(StatusCodes.Status201Created, result);
             }
             catch (UnauthorizedAccessException ex)
@@ -84,6 +85,7 @@ namespace server.Controllers
         }
 
         [HttpDelete("{id:guid}")]
+        [SkipGitHubProjectAccess]
         [Authorize(Roles = "Tester")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
