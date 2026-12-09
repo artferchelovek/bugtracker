@@ -6,6 +6,7 @@ namespace server.Models
         public string Name { get; set; } = string.Empty;
         public string ContactEmail { get; set; } = string.Empty;
         public string TechStack { get; set; } = string.Empty;
+        public long? GitHubRepositoryId { get; set; }
 
         public Guid OwnerId { get; set; }
         public User? Owner { get; set; }

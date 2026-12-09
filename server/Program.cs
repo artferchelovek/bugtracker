@@ -4,16 +4,24 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 using server.Data;
+using server.Controllers;
 using server.Models;
 using server.Repositories;
 using server.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 var gitHubLinkSettings = GitHubLinkSettings.FromConfiguration(builder.Configuration);
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("BugTracker");
+var keyPath = builder.Configuration["GITHUB_DATA_PROTECTION_KEYS_PATH"];
+if (!string.IsNullOrWhiteSpace(keyPath))
+{
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keyPath));
+}
 
 builder.Services.AddCors(options =>
 {
@@ -110,6 +118,8 @@ builder.Services.AddScoped<IAdminRepository, AdminRepository>();
 builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddScoped<IAuthRepository, AuthRepository>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<GitHubProjectService>();
+builder.Services.AddScoped<GitHubProjectAccessFilter>();
 builder.Services.AddHttpClient<GitHubLinkService>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(15);

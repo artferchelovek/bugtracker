@@ -6,6 +6,7 @@ using server.Services;
 namespace server.Controllers
 {
     [ApiController]
+    [ServiceFilter(typeof(GitHubProjectAccessFilter))]
     [Route("api/software/{softwareId:guid}/tickets")]
     [Authorize]
     public class TicketsController : ControllerBase
@@ -146,7 +147,7 @@ namespace server.Controllers
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public Task<IActionResult> SubmitFixAsync(Guid softwareId, Guid id, [FromBody] SubmitFixDto dto)
         {
-            return ExecuteActionAsync(userId => _service.SubmitFixAsync(softwareId, id, dto, userId));
+            return ExecuteActionAsync(userId => _service.SubmitFixAsync(softwareId, id, dto, userId, HttpContext.RequestAborted));
         }
 
         [HttpPost("{id:guid}/reject")]

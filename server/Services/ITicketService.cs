@@ -12,7 +12,7 @@ namespace server.Services
         Task<TicketDetailsDto> UpdateTicketAsync(Guid softwareId, Guid ticketId, UpdateTicketDto dto, Guid currentUserId);
         Task<bool> DeleteTicketAsync(Guid softwareId, Guid ticketId, Guid currentUserId);
         Task<TicketDetailsDto> TakeTicketInWorkAsync(Guid softwareId, Guid ticketId, Guid currentUserId);
-        Task<TicketDetailsDto> SubmitFixAsync(Guid softwareId, Guid ticketId, SubmitFixDto dto, Guid currentUserId);
+        Task<TicketDetailsDto> SubmitFixAsync(Guid softwareId, Guid ticketId, SubmitFixDto dto, Guid currentUserId, CancellationToken ct = default);
         Task<TicketDetailsDto> RejectTicketAsync(Guid softwareId, Guid ticketId, RejectTicketDto dto, Guid currentUserId);
         Task<TicketDetailsDto> CloseTicketAsync(Guid softwareId, Guid ticketId, CloseTicketDto dto, Guid currentUserId);
         Task<TicketDetailsDto> ReturnToWorkAsync(Guid softwareId, Guid ticketId, TicketReasonDto dto, Guid currentUserId);

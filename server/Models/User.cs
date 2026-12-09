@@ -12,6 +12,7 @@ namespace server.Models
         public string Email { get; set; } = string.Empty;
         public long? GitHubUserId { get; set; }
         public string? GitHubLogin { get; set; }
+        public string? GitHubProtectedTokens { get; set; }
         public bool IsActive { get; set; } = true;
 
         public Guid? RegisteredById { get; set; }

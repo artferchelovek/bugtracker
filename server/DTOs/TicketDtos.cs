@@ -53,9 +53,10 @@ namespace server.DTOs
 
     public class SubmitFixDto
     {
-        [Required(ErrorMessage = "Ссылка на MR или коммит обязательна.")]
         [MaxLength(1000, ErrorMessage = "Ссылка не может превышать 1000 символов.")]
         public string MrCommitUrl { get; set; } = string.Empty;
+        [System.Text.Json.Serialization.JsonPropertyName("github_pull_request_number")]
+        public int? GitHubPullRequestNumber { get; set; }
 
         [Required(ErrorMessage = "Окружение проверки обязательно.")]
         public Guid VerifiedOnEnvId { get; set; }

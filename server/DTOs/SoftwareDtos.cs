@@ -1,12 +1,14 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace server.DTOs
 {
     public class CreateSoftwareDto
     {
-        [Required(ErrorMessage = "Название программного обеспечения обязательно.")]
         [MaxLength(200, ErrorMessage = "Название не может превышать 200 символов.")]
         public string Name { get; set; } = string.Empty;
+        [JsonPropertyName("github_repository_id")]
+        public long? GitHubRepositoryId { get; set; }
 
         [EmailAddress(ErrorMessage = "Некорректный формат контактного email.")]
         [MaxLength(200, ErrorMessage = "Email не может превышать 200 символов.")]
@@ -37,6 +39,12 @@ namespace server.DTOs
 
     public class SoftwareDto
     {
+        [JsonIgnore]
+        public long? GitHubRepositoryId { get; set; }
+        public bool CanAccess { get; set; } = true;
+        [JsonPropertyName("github_repository")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public GitHubRepositoryDto? GitHubRepository { get; set; }
         public Guid Id { get; set; }
         public string Name { get; set; } = string.Empty;
         public string? ContactEmail { get; set; }
@@ -82,6 +90,9 @@ namespace server.DTOs
 
     public class SoftwareDetailsDto
     {
+        [JsonPropertyName("github_repository")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public GitHubRepositoryDto? GitHubRepository { get; set; }
         public Guid Id { get; set; }
         public string Name { get; set; } = string.Empty;
         public string? ContactEmail { get; set; }

@@ -163,6 +163,9 @@ namespace server.Data.Migrations
                     b.Property<Guid>("DeveloperId")
                         .HasColumnType("uuid");
 
+                    b.Property<long?>("GitHubPullRequestAuthorId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("MrCommitUrl")
                         .IsRequired()
                         .HasMaxLength(1000)
@@ -293,6 +296,9 @@ namespace server.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<long?>("GitHubRepositoryId")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -458,6 +464,9 @@ namespace server.Data.Migrations
                     b.Property<string>("GitHubLogin")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<string>("GitHubProtectedTokens")
+                        .HasColumnType("text");
 
                     b.Property<long?>("GitHubUserId")
                         .HasColumnType("bigint");
