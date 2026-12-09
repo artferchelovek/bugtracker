@@ -10,6 +10,7 @@ import TicketPriorityBadge from "../../Components/TicketPriorityBadge/TicketPrio
 import TicketStatusBadge from "../../Components/TicketStatusBadge/TicketStatusBadge.tsx";
 import type { User } from "../../logic/auth.ts";
 import { useAuth } from "../../logic/authContext.ts";
+import { githubErrorCode, githubUrl } from "../../logic/github.ts";
 import {
   ticket,
   type TicketAttachment,
@@ -154,6 +155,7 @@ function TicketContent({
   const navigate = useNavigate();
   const [details, setDetails] = useState<TicketDetails>();
   const [loadError, setLoadError] = useState("");
+  const [githubAccessRequired, setGithubAccessRequired] = useState(false);
   const [publishError, setPublishError] = useState("");
   const [editing, setEditing] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -175,10 +177,14 @@ function TicketContent({
         if (!controller.signal.aborted) setDetails(details);
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
+          setGithubAccessRequired(
+            githubErrorCode(error) === "github_repository_access_required",
+          );
           setLoadError(
             ticketDetailsError(error, "Не удалось загрузить тикет."),
           );
+        }
       });
     return () => controller.abort();
   }, [projectId, ticketId]);
@@ -268,6 +274,8 @@ function TicketContent({
   const steps =
     details?.steps_to_reproduce.split(/\r?\n/).filter((line) => line.trim()) ??
     [];
+  const fix = details?.fixes[0];
+  const fixUrl = fix && githubUrl(fix.mr_commit_url);
 
   return (
     <main className={styles.main}>
@@ -279,9 +287,16 @@ function TicketContent({
       </Link>
       {!details ? (
         loadError ? (
-          <p className={styles.error} role="alert">
-            {loadError}
-          </p>
+          <div className={styles.section}>
+            <p className={styles.error} role="alert">
+              {loadError}
+            </p>
+            {githubAccessRequired && (
+              <Link className={styles.back} to="/profile#github">
+                Проверить подключение GitHub
+              </Link>
+            )}
+          </div>
         ) : (
           <p role="status">Загрузка тикета…</p>
         )
@@ -297,6 +312,16 @@ function TicketContent({
                 <TicketStatusBadge status={details.status} />
               </div>
               <h1>{details.title}</h1>
+              {fixUrl && (
+                <a
+                  className={styles.back}
+                  href={fixUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Открыть исправление в GitHub
+                </a>
+              )}
             </div>
             {canEdit && !editing && (
               <div className={styles.actions}>

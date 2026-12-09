@@ -29,6 +29,11 @@ const branches: NavigationItem = {
   icon: "reply",
   label: "Мои ветки",
 };
+const pullRequests: NavigationItem = {
+  to: "/github/pull-requests",
+  icon: "forward",
+  label: "Мои Merge Requests",
+};
 
 function MenuLink({
   item,
@@ -109,8 +114,8 @@ export default function SideMenu({
         {!isTester && (
           <div className={styles.menu}>
             <p className={styles.menuTitle}>РАЗРАБОТКА &amp; РЕЛИЗЫ</p>
+            <MenuLink item={pullRequests} active={isActive(pullRequests)} />
             {[
-              ["forward", "Мои Merge Requests"],
               ["reply", "Ветки и коммиты"],
               ["settings", "Метрики сборки"],
             ].map(([icon, text]) => (
@@ -133,7 +138,7 @@ export default function SideMenu({
         )}
         <button
           type="button"
-          className={`${styles.menuLabel}${isActive(elsewhere) ? ` ${styles.active}` : ""}`}
+          className={`${styles.menuLabel}${isActive(elsewhere) || isActive(pullRequests) ? ` ${styles.active}` : ""}`}
           aria-haspopup="dialog"
           onClick={() => setMoreOpen(true)}
         >
@@ -155,6 +160,13 @@ export default function SideMenu({
             active={isActive(elsewhere)}
             onClick={() => setMoreOpen(false)}
           />
+          {!isTester && (
+            <MenuLink
+              item={pullRequests}
+              active={isActive(pullRequests)}
+              onClick={() => setMoreOpen(false)}
+            />
+          )}
           <Button variant="secondary" onClick={() => setMoreOpen(false)}>
             Закрыть
           </Button>

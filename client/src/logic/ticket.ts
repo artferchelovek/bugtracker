@@ -112,10 +112,12 @@ export interface TicketInput {
 
 export type TicketUpdate = Omit<TicketInput, "is_draft">;
 
-export interface TicketFixInput {
-  mr_commit_url: string;
+export type TicketFixInput = {
   verified_on_env_id: string;
-}
+} & (
+  | { mr_commit_url: string; github_pull_request_number?: never }
+  | { github_pull_request_number: number; mr_commit_url?: never }
+);
 
 export interface TicketRejectionInput {
   rejection_reason: TicketRejectionReason;

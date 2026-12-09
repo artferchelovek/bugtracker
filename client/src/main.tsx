@@ -17,6 +17,7 @@ import AdminPage from "./Pages/AdminPage/AdminPage.tsx";
 import CreateTicketPage from "./Pages/CreateTicketPage/CreateTicketPage.tsx";
 import TicketDetailsPage from "./Pages/TicketDetailsPage/TicketDetailsPage.tsx";
 import ProfilePage from "./Pages/ProfilePage/ProfilePage.tsx";
+import GitHubPullRequestsPage from "./Pages/GitHubPullRequestsPage/GitHubPullRequestsPage.tsx";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -32,6 +33,7 @@ createRoot(document.getElementById("root")!).render(
 
             <Route element={<ProtectedRoute />}>
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/github/pull-requests" element={<GitHubPullRequestsPage />} />
               <Route path={"/"} element={<MainPage />} />
               <Route path={"/tickets"}>
                 <Route index element={<TicketsPage />} />
