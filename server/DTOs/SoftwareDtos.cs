@@ -42,6 +42,7 @@ namespace server.DTOs
         [JsonIgnore]
         public long? GitHubRepositoryId { get; set; }
         public bool CanAccess { get; set; } = true;
+        public bool CanDelete { get; set; }
         [JsonPropertyName("github_repository")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public GitHubRepositoryDto? GitHubRepository { get; set; }

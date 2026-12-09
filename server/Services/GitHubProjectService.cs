@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -10,19 +11,23 @@ namespace server.Services
 {
     public class GitHubProjectService
     {
+        private const int MaxConcurrentRepositoryChecks = 4;
         private static readonly Regex PullPath = new(
             @"^/(?<owner>[a-zA-Z0-9-]+)/(?<repo>[a-zA-Z0-9_.-]+)/pull/(?<number>[0-9]+)/?$",
             RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
         private readonly AppDbContext _db;
         private readonly GitHubLinkService _github;
         private readonly GitHubLinkSettings? _settings;
+        private readonly ILogger<GitHubProjectService> _logger;
         private readonly Dictionary<(long RepositoryId, Guid UserId), GitHubRepositoryDto?> _access = new();
 
-        public GitHubProjectService(AppDbContext db, GitHubLinkService github, IConfiguration configuration)
+        public GitHubProjectService(AppDbContext db, GitHubLinkService github, IConfiguration configuration,
+            ILogger<GitHubProjectService> logger)
         {
             _db = db;
             _github = github;
             _settings = GitHubLinkSettings.FromConfiguration(configuration);
+            _logger = logger;
         }
 
         public Task<long?> GetRepositoryIdAsync(Guid softwareId, CancellationToken ct)
@@ -39,6 +44,60 @@ namespace server.Services
             }
 
             var token = await GetUserTokenAsync(userId, ct);
+            var repository = await FindVisibleRepositoryAsync(id, token, ct);
+            _access[(id, userId)] = repository;
+            return repository;
+        }
+
+        public async Task<Dictionary<long, GitHubRepositoryDto>> GetVisibleRepositoriesAsync(
+            IEnumerable<long> repositoryIds, Guid userId, CancellationToken ct)
+        {
+            var ids = repositoryIds.Distinct().ToArray();
+            var visible = new Dictionary<long, GitHubRepositoryDto>();
+            if (ids.Length == 0)
+            {
+                return visible;
+            }
+
+            string? token = null;
+            try
+            {
+                token = await GetUserTokenAsync(userId, ct);
+            }
+            catch (Exception ex) when (IsGitHubFailure(ex, ct))
+            {
+                _logger.LogWarning("Не удалось получить пользовательский GitHub-токен при проверке списка проектов.");
+            }
+
+            var results = new ConcurrentDictionary<long, GitHubRepositoryDto>();
+            await Parallel.ForEachAsync(ids, new ParallelOptions
+            {
+                MaxDegreeOfParallelism = MaxConcurrentRepositoryChecks,
+                CancellationToken = ct
+            }, async (id, cancellationToken) =>
+            {
+                try
+                {
+                    var repository = await FindVisibleRepositoryAsync(id, token, cancellationToken);
+                    if (repository != null)
+                    {
+                        results[id] = repository;
+                    }
+                }
+                catch (Exception ex) when (IsGitHubFailure(ex, cancellationToken))
+                {
+                    _logger.LogWarning("Не удалось проверить доступ к GitHub-репозиторию {RepositoryId}.", id);
+                }
+            });
+
+            return new Dictionary<long, GitHubRepositoryDto>(results);
+        }
+
+        private static bool IsGitHubFailure(Exception ex, CancellationToken ct) =>
+            !ct.IsCancellationRequested && ex is HttpRequestException or JsonException or OperationCanceledException;
+
+        private async Task<GitHubRepositoryDto?> FindVisibleRepositoryAsync(long id, string? token, CancellationToken ct)
+        {
             var repository = token == null ? null : await TryGetAsync<GitHubRepositoryDto>($"/repositories/{id}", token, ct);
             if (repository?.Id != id)
             {
@@ -49,7 +108,6 @@ namespace server.Services
                 }
             }
 
-            _access[(id, userId)] = repository;
             return repository;
         }
 

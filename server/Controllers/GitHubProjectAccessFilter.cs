@@ -5,6 +5,11 @@ using server.Services;
 
 namespace server.Controllers
 {
+    [AttributeUsage(AttributeTargets.Method)]
+    public sealed class SkipGitHubProjectAccessAttribute : Attribute
+    {
+    }
+
     public class GitHubProjectAccessFilter : IAsyncActionFilter
     {
         private readonly GitHubProjectService _projects;
@@ -20,7 +25,8 @@ namespace server.Controllers
             try
             {
                 var routeKey = context.Controller is SoftwareController ? "id" : "softwareId";
-                if (Guid.TryParse(context.RouteData.Values[routeKey]?.ToString(), out var softwareId))
+                var requiresGitHubAccess = !context.ActionDescriptor.EndpointMetadata.OfType<SkipGitHubProjectAccessAttribute>().Any();
+                if (requiresGitHubAccess && Guid.TryParse(context.RouteData.Values[routeKey]?.ToString(), out var softwareId))
                 {
                     if (!Guid.TryParse(context.HttpContext.User.FindFirst("sub")?.Value, out var userId))
                     {

@@ -1,5 +1,4 @@
 using server.Models.Enums;
-using System.Text.Json;
 using server.DTOs;
 using server.Models;
 using server.Repositories;
@@ -164,6 +163,7 @@ namespace server.Services
                 OwnerId = software.OwnerId,
                 OwnerName = creator.FullName,
                 OwnerLogin = creator.Login,
+                CanDelete = true,
                 GitHubRepository = preview?.Repository,
                 IsInMyList = true,
                 ComponentsCount = software.Components.Count,
@@ -177,6 +177,8 @@ namespace server.Services
             bool myOnly, Guid currentUserId, string? search = null, CancellationToken ct = default)
         {
             var softwares = await _repository.GetSoftwaresAsync(myOnly, currentUserId, search);
+            var visible = await _github.GetVisibleRepositoriesAsync(
+                softwares.Where(s => s.GitHubRepositoryId.HasValue).Select(s => s.GitHubRepositoryId!.Value), currentUserId, ct);
             for (var index = 0; index < softwares.Count; index++)
             {
                 var software = softwares[index];
@@ -185,10 +187,19 @@ namespace server.Services
                     continue;
                 }
 
-                software.GitHubRepository = await GetVisibleRepositoryAsync(repositoryId, currentUserId, ct);
-                if (software.GitHubRepository == null)
+                if (visible.TryGetValue(repositoryId, out var repository))
                 {
-                    softwares[index] = new SoftwareDto { Id = software.Id, Name = software.Name, CanAccess = false };
+                    software.GitHubRepository = repository;
+                }
+                else
+                {
+                    softwares[index] = new SoftwareDto
+                    {
+                        Id = software.Id,
+                        Name = software.Name,
+                        CanAccess = false,
+                        CanDelete = software.CanDelete
+                    };
                 }
             }
             return string.IsNullOrWhiteSpace(search) ? softwares : softwares
@@ -199,33 +210,13 @@ namespace server.Services
         {
             var developers = await _repository.GetActiveDevelopersAsync();
             var linkedProjects = await _repository.GetLinkedRepositoryIdsAsync(ct);
-            var allowed = new List<Guid>();
-            foreach (var project in linkedProjects)
-            {
-                if (await GetVisibleRepositoryAsync(project.Value, currentUserId, ct) != null)
-                {
-                    allowed.Add(project.Key);
-                }
-            }
+            var visible = await _github.GetVisibleRepositoriesAsync(linkedProjects.Values, currentUserId, ct);
+            var allowed = linkedProjects.Where(project => visible.ContainsKey(project.Value)).Select(project => project.Key).ToArray();
 
-            var counts = await _repository.GetActiveTicketCountsAsync(accessibleLinkedProjects: allowed.ToArray());
+            var counts = await _repository.GetActiveTicketCountsAsync(accessibleLinkedProjects: allowed);
             return developers
                 .Select(d => ToUserDto(d, counts.GetValueOrDefault(d.Id, 0)))
                 .ToList();
-        }
-
-        private async Task<GitHubRepositoryDto?> GetVisibleRepositoryAsync(long repositoryId, Guid userId, CancellationToken ct)
-        {
-            try
-            {
-                return await _github.GetVisibleRepositoryAsync(repositoryId, userId, ct);
-            }
-            catch (Exception ex) when (!ct.IsCancellationRequested
-                && ex is HttpRequestException or JsonException or OperationCanceledException)
-            {
-                _logger.LogWarning("Не удалось проверить доступ к GitHub-репозиторию проекта.");
-                return null;
-            }
         }
 
         public async Task<SoftwareDetailsDto?> GetSoftwareByIdAsync(Guid softwareId, Guid currentUserId, CancellationToken ct = default)

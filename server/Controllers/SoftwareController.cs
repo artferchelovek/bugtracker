@@ -85,6 +85,7 @@ namespace server.Controllers
         }
 
         [HttpDelete("{id:guid}")]
+        [SkipGitHubProjectAccess]
         [Authorize(Roles = "Tester")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]

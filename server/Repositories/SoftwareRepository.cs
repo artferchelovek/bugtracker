@@ -88,6 +88,8 @@ namespace server.Repositories
                     Id = s.Id,
                     Name = s.Name,
                     GitHubRepositoryId = s.GitHubRepositoryId,
+                    CanDelete = s.OwnerId == currentUserId && s.Owner != null
+                        && s.Owner.Role == UserRole.Tester && s.Owner.IsActive,
                     ContactEmail = s.ContactEmail,
                     TechStack = s.TechStack,
                     OwnerId = s.OwnerId,
