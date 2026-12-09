@@ -4,18 +4,19 @@ namespace server.DTOs
 {
     public class UpdateUserDto
     {
-        [Required]
         [MinLength(3)]
         [MaxLength(100)]
-        public string Login { get; set; } = string.Empty;
+        public string? Login { get; set; }
 
-        [Required]
         [MinLength(2)]
         [MaxLength(200)]
-        public string FullName { get; set; } = string.Empty;
+        public string? FullName { get; set; }
 
         [EmailAddress]
         [MaxLength(200)]
         public string? Email { get; set; }
+
+        [MaxLength(150)]
+        public string? Position { get; set; }
     }
 }

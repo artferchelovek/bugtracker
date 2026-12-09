@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using server.DTOs;
@@ -11,10 +12,44 @@ namespace server.Controllers
     public class AdminController : ControllerBase
     {
         private readonly IAdminService _service;
+        private readonly EmailAccountService _emailAccounts;
 
-        public AdminController(IAdminService service)
+        public AdminController(IAdminService service, EmailAccountService emailAccounts)
         {
             _service = service;
+            _emailAccounts = emailAccounts;
+        }
+
+        [HttpPost("invitations")]
+        [ProducesResponseType(StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+        public async Task<IActionResult> InviteUserAsync([FromBody] CreateInvitationDto dto, CancellationToken ct)
+        {
+            if (!Guid.TryParse(User.FindFirst("sub")?.Value, out var adminId))
+            {
+                return Unauthorized();
+            }
+
+            try
+            {
+                var result = await _emailAccounts.InviteAsync(dto, adminId, ct);
+                return result switch
+                {
+                    EmailAccountResult.Success => StatusCode(StatusCodes.Status201Created),
+                    EmailAccountResult.EmailTaken => Conflict(new { Code = "email_taken" }),
+                    EmailAccountResult.InvalidRole => BadRequest(new { Code = "invalid_role" }),
+                    _ => Forbid()
+                };
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested
+                && ex is SmtpException or OperationCanceledException or InvalidOperationException)
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new { Code = "invitation_unavailable" });
+            }
         }
 
         [HttpGet("users")]

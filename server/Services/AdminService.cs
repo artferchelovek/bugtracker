@@ -78,21 +78,28 @@ namespace server.Services
                 return null;
             }
 
-            var login = dto.Login.Trim();
-            var email = dto.Email?.Trim() ?? string.Empty;
-            if (await _repository.LoginExistsAsync(login, id))
+            var login = dto.Login?.Trim();
+            var fullName = dto.FullName?.Trim();
+            var email = dto.Email?.Trim();
+            if (login is { Length: < 3 } || fullName is { Length: < 2 })
+            {
+                throw new InvalidOperationException("Логин должен содержать минимум 3 символа, полное имя — минимум 2.");
+            }
+
+            if (login != null && await _repository.LoginExistsAsync(login, id))
             {
                 throw new InvalidOperationException("Пользователь с таким логином уже существует.");
             }
 
-            if (email.Length > 0 && await _repository.EmailExistsAsync(email, id))
+            if (email is { Length: > 0 } && await _repository.EmailExistsAsync(email, id))
             {
                 throw new InvalidOperationException("Пользователь с таким email уже существует.");
             }
 
-            user.Login = login;
-            user.FullName = dto.FullName.Trim();
-            user.Email = email;
+            user.Login = login ?? user.Login;
+            user.FullName = fullName ?? user.FullName;
+            user.Email = email ?? user.Email;
+            user.Position = dto.Position?.Trim() ?? user.Position;
             await SaveUserAsync();
 
             return ToDto(user);
@@ -121,6 +128,11 @@ namespace server.Services
                 ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Users_Login" or "IX_Users_Login_Lower" })
             {
                 throw new InvalidOperationException("Пользователь с таким логином уже существует.", ex);
+            }
+            catch (DbUpdateException ex) when (
+                ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Users_NormalizedEmail" })
+            {
+                throw new InvalidOperationException("Пользователь с таким email уже существует.", ex);
             }
         }
 

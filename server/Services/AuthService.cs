@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
 using server.DTOs;
@@ -34,7 +35,7 @@ namespace server.Services
 
             return new LoginResponseDto
             {
-                Token = GenerateJwtToken(user.Id, user.Login, user.Role.ToString(), user.Email),
+                Token = GenerateJwtToken(user),
                 User = ToDto(user)
             };
         }
@@ -60,7 +61,12 @@ namespace server.Services
             };
         }
 
-        private string GenerateJwtToken(Guid id, string login, string role, string email)
+        public static string GetSessionStamp(User user)
+        {
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(user.PasswordHash)));
+        }
+
+        private string GenerateJwtToken(User user)
         {
             var secretKey = _configuration["Jwt:SecretKey"]
                 ?? _configuration["Jwt:Key"]
@@ -71,10 +77,11 @@ namespace server.Services
 
             var claims = new List<Claim>
             {
-                new Claim("sub", id.ToString()),
-                new Claim("login", login),
-                new Claim("role", role),
-                new Claim("email", email)
+                new Claim("sub", user.Id.ToString()),
+                new Claim("login", user.Login),
+                new Claim("role", user.Role.ToString()),
+                new Claim("email", user.Email),
+                new Claim("session_stamp", GetSessionStamp(user))
             };
 
             var expirationMinutes = int.TryParse(_configuration["Jwt:AccessTokenExpirationMinutes"], out var minutes)
