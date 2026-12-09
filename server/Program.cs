@@ -1,10 +1,13 @@
 using server.Models.Enums;
 using System.Text;
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
@@ -99,9 +102,45 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 builder.Services.AddAuthorization();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    var proxies = (builder.Configuration["TRUSTED_FORWARD_PROXIES"] ?? string.Empty)
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(IPAddress.Parse).Distinct().ToArray();
+    if (proxies.Length > 0)
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+        foreach (var proxy in proxies)
+        {
+            options.KnownProxies.Add(proxy);
+        }
+        options.ForwardLimit = proxies.Length;
+    }
+});
+builder.Services.AddSingleton<LoginAttemptLimiter>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("login-ip", context => RateLimitPartition.GetSlidingWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new SlidingWindowRateLimiterOptions
+        {
+            PermitLimit = 20,
+            Window = TimeSpan.FromMinutes(1),
+            SegmentsPerWindow = 6
+        }));
+    options.OnRejected = async (rejection, ct) =>
+    {
+        if (rejection.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName == "login-ip")
+        {
+            rejection.HttpContext.Response.Headers.RetryAfter = rejection.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter)
+                ? Math.Ceiling(retryAfter.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : "60";
+            await rejection.HttpContext.Response.WriteAsJsonAsync(new { Code = "login_rate_limited" }, ct);
+        }
+    };
     options.AddPolicy("email-auth", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions
@@ -208,6 +247,7 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("ApiDocs
         options.WithOpenApiRoutePattern("/api/openapi/{documentName}.json"));
 }
 
+app.UseForwardedHeaders();
 app.UseHttpsRedirection();
 
 app.UseCors();
