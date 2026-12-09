@@ -186,6 +186,7 @@ export default function Header(props: HeaderProps) {
   );
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isProjectMenuOpen, setIsProjectMenuOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const projectMenuId = useId();
   const projectToggleRef = useRef<HTMLButtonElement>(null);
 
@@ -231,10 +232,15 @@ export default function Header(props: HeaderProps) {
               aria-controls={projectMenuId}
               onClick={() => setIsProjectMenuOpen((open) => !open)}
             >
-              {selectedProject
-                ? formatProjectName(selectedProject)
-                : "Не выбран"}
-              <span className="material-symbols-outlined" aria-hidden="true">
+              <span className={styles.projectName}>
+                {selectedProject
+                  ? formatProjectName(selectedProject)
+                  : "Не выбран"}
+              </span>
+              <span
+                className={`material-symbols-outlined ${styles.projectArrow}`}
+                aria-hidden="true"
+              >
                 expand_more
               </span>
             </button>
@@ -288,6 +294,31 @@ export default function Header(props: HeaderProps) {
             <p className={styles.role}>{user.role}</p>
           </div>
         </div>
+      )}
+      {user && (
+        <button
+          className={styles.mobileProfile}
+          type="button"
+          aria-label="Аккаунт"
+          aria-haspopup="dialog"
+          onClick={() => setIsProfileOpen(true)}
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">
+            account_circle
+          </span>
+        </button>
+      )}
+      {user && isProfileOpen && (
+        <Modal
+          title={user.full_name}
+          variant="sheet"
+          onClose={() => setIsProfileOpen(false)}
+        >
+          <p>{user.role}</p>
+          <Button variant="secondary" onClick={() => setIsProfileOpen(false)}>
+            Закрыть
+          </Button>
+        </Modal>
       )}
       {user && isModalOpen && (
         <AddProjectList

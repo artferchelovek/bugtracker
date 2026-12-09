@@ -261,6 +261,7 @@ export default function TicketForm({
             />
 
             <TicketAttachments
+              collapsible
               files={files}
               fileError={fileError}
               onAddFiles={addFiles}

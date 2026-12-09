@@ -1,7 +1,8 @@
 import styles from "./TicketsPage.module.css";
 import SideMenu from "../../Components/SideMenu/SideMenu.tsx";
+import navigation from "../../Components/SideMenu/SideMenu.module.css";
 import { useAuth } from "../../logic/authContext.ts";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import Header, { Search } from "../../Components/Header/Header.tsx";
 import Label from "../../Components/Label/Label.tsx";
 import TicketPriorityBadge from "../../Components/TicketPriorityBadge/TicketPriorityBadge.tsx";
@@ -11,6 +12,7 @@ import { ticket, type TicketListItem } from "../../logic/ticket.ts";
 import {
   defaultTicketStatus,
   loadTicketView,
+  ticketHref,
   ticketListCsv,
   type TicketView,
 } from "./ticketList.ts";
@@ -22,6 +24,9 @@ import {
 } from "./ticketFilters.ts";
 import TicketFilterBar from "./TicketFilterBar.tsx";
 import TicketOverview from "./TicketOverview.tsx";
+import TicketCards from "./TicketCards.tsx";
+import Button from "../../Components/Button/Button.tsx";
+import Modal from "../../Components/Modal/Modal.tsx";
 
 const workspaceViews = [
   ["created", "Созданные мной"],
@@ -42,15 +47,20 @@ type TicketResult =
 export default function TicketsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [query, setQuery] = useSearchParams();
   const userId = user?.id;
   const isDeveloper = user?.role === "Developer";
   const projectId = localStorage.getItem("selectedProject");
-  const [selectedView, setView] = useState<TicketView>(
-    isDeveloper ? "all" : "created",
+  const availableViews = [...workspaceViews, ...ticketViews].filter(
+    ([value], index, views) =>
+      (!isDeveloper || value !== "created") &&
+      views.findIndex(([other]) => other === value) === index,
   );
-  const view = isDeveloper && selectedView === "created" ? "all" : selectedView;
+  const view =
+    availableViews.find(([value]) => value === query.get("view"))?.[0] ?? "all";
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<TicketFilters>({});
+  const [filterDraft, setFilterDraft] = useState<TicketFilters>();
   const [referenceData, setReferenceData] = useState<{
     projectId: string;
     options: TicketFilterOptions;
@@ -58,7 +68,15 @@ export default function TicketsPage() {
     incomplete: boolean;
   }>();
   const [result, setResult] = useState<TicketResult>();
-  const status = filters.status ?? defaultTicketStatus(view);
+  const defaultStatus = defaultTicketStatus(view);
+  const fixedStatus = view === "review" || view === "rejected";
+  const status = fixedStatus
+    ? defaultStatus
+    : (filters.status ?? defaultStatus);
+  const filterCount = Object.values({
+    ...filters,
+    status: status === defaultStatus ? undefined : status,
+  }).filter((value) => value !== undefined).length;
   const projectReference =
     referenceData?.projectId === projectId ? referenceData : undefined;
   const searchTerm = search.trim();
@@ -141,18 +159,33 @@ export default function TicketsPage() {
     return <Navigate to={"/login"} />;
   }
 
+  function writeView(next: TicketView) {
+    setQuery(
+      (current) => {
+        const updated = new URLSearchParams(current);
+        if (next === "all") updated.delete("view");
+        else updated.set("view", next);
+        return updated;
+      },
+      { replace: true },
+    );
+  }
+
   function selectView(next: TicketView) {
-    setView(next);
+    writeView(next);
     setFilters((current) => ({ ...current, status: undefined }));
   }
 
   function selectStatus(next: TicketFilters["status"]) {
-    if (
-      (view === "review" || view === "rejected") &&
-      next !== defaultTicketStatus(view)
-    )
-      setView("all");
+    if (fixedStatus && next !== defaultStatus) writeView("all");
     setFilters((current) => ({ ...current, status: next }));
+  }
+
+  function applyFilters() {
+    if (!filterDraft) return;
+    if (fixedStatus && filterDraft.status !== defaultStatus) writeView("all");
+    setFilters(filterDraft);
+    setFilterDraft(undefined);
   }
 
   function exportTickets() {
@@ -175,15 +208,18 @@ export default function TicketsPage() {
         user={user}
         ticketSearch={{ value: search, onValueChange: setSearch }}
       />
-      <div className={styles.container}>
+      <div className={`${styles.container} ${navigation.withNavigation}`}>
         <SideMenu type={user.role} />
         <div className={styles.content}>
           <div className={styles.testerDesktop}>
             <div className={styles.header}>
               <p className={styles.title}>
-                {isDeveloper
-                  ? "Рабочее место разработчика"
-                  : "Рабочее место тестировщика"}
+                <span className={styles.desktopTitle}>
+                  {isDeveloper
+                    ? "Рабочее место разработчика"
+                    : "Рабочее место тестировщика"}
+                </span>
+                <span className={styles.mobileTitle}>Тикеты проекта</span>
               </p>
               <div className={styles.labels}>
                 {workspaceViews
@@ -211,6 +247,24 @@ export default function TicketsPage() {
             )}
 
             <div className={styles.tickets}>
+              <label className={styles.mobileView}>
+                Подборка
+                <select
+                  value={view}
+                  onChange={(event) =>
+                    selectView(event.target.value as TicketView)
+                  }
+                >
+                  <option value="all">Все тикеты проекта</option>
+                  {availableViews
+                    .filter(([value]) => value !== "all")
+                    .map(([value, name]) => (
+                      <option key={value} value={value}>
+                        {name}
+                      </option>
+                    ))}
+                </select>
+              </label>
               <div className={styles.top}>
                 <Search
                   style={{ flex: 1 }}
@@ -218,24 +272,77 @@ export default function TicketsPage() {
                   value={search}
                   onValueChange={setSearch}
                 />
-                {ticketViews.map(([value, text]) => (
-                  <Label
-                    key={value}
-                    text={text}
-                    isActive={view === value}
-                    onClick={() => selectView(value)}
-                  />
-                ))}
+                <div className={styles.quickViews}>
+                  {ticketViews.map(([value, text]) => (
+                    <Label
+                      key={value}
+                      text={text}
+                      isActive={view === value}
+                      onClick={() => selectView(value)}
+                    />
+                  ))}
+                </div>
+                <div className={styles.filterTrigger}>
+                  <Button
+                    variant="secondary"
+                    aria-haspopup="dialog"
+                    onClick={() => setFilterDraft({ ...filters, status })}
+                  >
+                    Фильтры{filterCount ? ` · ${filterCount}` : ""}
+                  </Button>
+                </div>
               </div>
 
-              <TicketFilterBar
-                filters={{ ...filters, status }}
-                options={projectReference?.options}
-                onChange={(changes) =>
-                  setFilters((current) => ({ ...current, ...changes }))
-                }
-                onStatusChange={selectStatus}
-              />
+              <div className={styles.desktopFilters}>
+                <TicketFilterBar
+                  filters={{ ...filters, status }}
+                  options={projectReference?.options}
+                  onChange={(changes) =>
+                    setFilters((current) => ({ ...current, ...changes }))
+                  }
+                  onStatusChange={selectStatus}
+                />
+              </div>
+              {filterDraft && (
+                <Modal
+                  title="Фильтры"
+                  variant="sheet"
+                  onClose={() => setFilterDraft(undefined)}
+                >
+                  <TicketFilterBar
+                    filters={filterDraft}
+                    options={projectReference?.options}
+                    onChange={(changes) =>
+                      setFilterDraft({ ...filterDraft, ...changes })
+                    }
+                    onStatusChange={(next) =>
+                      setFilterDraft({ ...filterDraft, status: next })
+                    }
+                  />
+                  <div className={styles.filterActions}>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setFilterDraft({ status: defaultStatus })}
+                    >
+                      Сбросить
+                    </Button>
+                    <Button onClick={applyFilters}>Применить</Button>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    onClick={() => setFilterDraft(undefined)}
+                  >
+                    Закрыть
+                  </Button>
+                </Modal>
+              )}
+              {!isDeveloper && !!tickets?.length && (
+                <div className={styles.mobileExport}>
+                  <Button variant="secondary" onClick={exportTickets}>
+                    Экспорт в CSV
+                  </Button>
+                </div>
+              )}
               {projectReference?.incomplete && (
                 <p role="status">Часть вариантов фильтрации не загрузилась.</p>
               )}
@@ -271,9 +378,7 @@ export default function TicketsPage() {
                             event.target.closest("a, input")
                           )
                             return;
-                          navigate(
-                            `/tickets/${ticket.software_id}/${ticket.id}`,
-                          );
+                          navigate(ticketHref(ticket));
                         }}
                       >
                         <td className={styles.input}>
@@ -284,9 +389,7 @@ export default function TicketsPage() {
                         </td>
                         <td>
                           <div className={styles.names}>
-                            <Link
-                              to={`/tickets/${ticket.software_id}/${ticket.id}`}
-                            >
+                            <Link to={ticketHref(ticket)}>
                               {`${ticket.title.slice(0, 50)}${ticket.title.length > 50 ? ".." : ""}`}
                             </Link>
                             <span>
@@ -311,7 +414,9 @@ export default function TicketsPage() {
                         <td className={styles.asigneeName}>
                           {ticket.assignee_name ? (
                             <span>
-                              {`${ticket.assignee_name?.split(" ")[0]} ${ticket.assignee_name?.split(" ")[1].slice(0, 1)}.`}
+                              {ticket.assignee_name
+                                .trim()
+                                .replace(/^(\S+)\s+(\S).*$/u, "$1 $2.")}
                             </span>
                           ) : (
                             ""
@@ -322,6 +427,7 @@ export default function TicketsPage() {
                   </tbody>
                 </table>
               </div>
+              {!!tickets?.length && <TicketCards tickets={tickets} />}
             </div>
           </div>
         </div>

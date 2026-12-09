@@ -182,6 +182,20 @@ export const ticket = {
     );
     return response.data;
   },
+  async acceptFix(projectId: string, ticketId: string, releaseId: string) {
+    const response = await api.post<TicketDetails>(
+      `/software/${projectId}/tickets/${ticketId}/verify/close`,
+      { fixed_in_release_id: releaseId },
+    );
+    return response.data;
+  },
+  async returnForRework(projectId: string, ticketId: string, reason: string) {
+    const response = await api.post<TicketDetails>(
+      `/software/${projectId}/tickets/${ticketId}/verify/return`,
+      { reason_text: reason },
+    );
+    return response.data;
+  },
   async getAll(
     projectId: string,
     params?: TicketListFilters,

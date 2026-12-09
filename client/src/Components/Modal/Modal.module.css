@@ -22,3 +22,30 @@
 .title {
     font: var(--md-sys-typescale-headline-medium);
 }
+
+@media (max-width: 800px) {
+    .modal {
+        width: calc(100% - 24px);
+        max-width: 100%;
+        max-height: calc(100dvh - 24px);
+        padding: 14px;
+        overflow: auto;
+    }
+
+    .modal button {
+        min-height: 44px;
+    }
+
+    .modal :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+        font-size: 16px;
+    }
+
+    .modal.sheet {
+        position: fixed;
+        inset: auto 0 0;
+        width: 100%;
+        max-height: 90dvh;
+        padding-bottom: max(14px, env(safe-area-inset-bottom));
+        border-radius: 10px 10px 0 0;
+    }
+}

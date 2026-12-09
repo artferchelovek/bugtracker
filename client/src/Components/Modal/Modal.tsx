@@ -11,6 +11,7 @@ interface ModalProps {
   children?: ReactNode;
   title?: string;
   ariaLabel?: string;
+  variant?: "sheet";
   onClose?: () => void;
   onCancel?: (event: SyntheticEvent<HTMLDialogElement>) => void;
 }
@@ -19,6 +20,7 @@ export default function Modal({
   children,
   title,
   ariaLabel,
+  variant,
   onClose,
   onCancel,
 }: ModalProps) {
@@ -33,7 +35,9 @@ export default function Modal({
   return (
     <dialog
       ref={dialogRef}
-      className={styles.modal}
+      className={
+        variant === "sheet" ? `${styles.modal} ${styles.sheet}` : styles.modal
+      }
       aria-label={ariaLabel}
       aria-labelledby={title ? titleId : undefined}
       onClose={onClose}

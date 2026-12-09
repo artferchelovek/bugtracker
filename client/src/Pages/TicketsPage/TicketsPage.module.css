@@ -273,3 +273,157 @@
 
 
 
+
+.mobileCards,
+.mobileTitle,
+.mobileView,
+.filterTrigger,
+.mobileExport {
+    display: none;
+}
+
+.quickViews {
+    display: contents;
+}
+
+.filterActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+@media (max-width: 800px) {
+    .ticketContainer {
+        height: auto;
+        min-height: 100dvh;
+    }
+
+    .content .testerDesktop {
+        margin: 0;
+        padding: 8px 12px 12px;
+        background: transparent;
+
+        .header,
+        .tickets {
+            padding: 0;
+        }
+
+        .header .labels,
+        .desktopTitle,
+        .quickViews,
+        .desktopFilters,
+        .tableScroll {
+            display: none;
+        }
+
+        .tickets .top {
+            gap: 6px;
+        }
+    }
+
+    .mobileTitle,
+    .filterTrigger,
+    .mobileExport {
+        display: block;
+    }
+
+    .mobileView {
+        display: grid;
+        gap: 4px;
+        font: var(--md-sys-typescale-body-medium);
+    }
+
+    .mobileView select,
+    .filters select {
+        width: 100%;
+        min-width: 0;
+        min-height: 44px;
+        padding: 6px 8px;
+        border: 0;
+        border-radius: 5px;
+        background: var(--md-sys-color-surface-container);
+        color: var(--md-sys-color-on-surface);
+        font: var(--md-sys-typescale-body-large);
+    }
+
+    .filters {
+        grid-template-columns: minmax(0, 1fr);
+
+        label {
+            gap: 4px;
+        }
+    }
+
+    .filterTrigger > button,
+    .mobileExport > button {
+        min-height: 44px;
+    }
+
+    .filterTrigger > button {
+        padding-inline: 8px;
+        white-space: nowrap;
+    }
+
+    .overview {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        padding: 0;
+    }
+
+    .overviewCard {
+        min-height: 0;
+        gap: 4px;
+        padding: 6px 8px;
+        font: var(--md-sys-typescale-body-small);
+    }
+
+    .overviewValues > span:first-child {
+        font: var(--md-sys-typescale-title-medium);
+    }
+
+    .mobileCards {
+        display: grid;
+        gap: 8px;
+        list-style: none;
+    }
+
+    .ticketCard {
+        display: grid;
+        gap: 6px;
+        padding: 12px;
+        border-radius: 5px;
+        background: var(--md-sys-color-surface-container-lowest);
+        color: var(--md-sys-color-on-surface);
+        text-decoration: none;
+        overflow-wrap: anywhere;
+        font: var(--md-sys-typescale-body-medium);
+
+        strong {
+            font: var(--md-sys-typescale-title-medium);
+            font-weight: var(--md-ref-typeface-weight-bold);
+        }
+    }
+
+    .cardRow {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 8px;
+    }
+
+    .cardMeta,
+    .mobileComponent {
+        font: var(--md-sys-typescale-body-small);
+    }
+
+    .cardMeta {
+        color: var(--md-sys-color-on-surface-variant);
+    }
+
+    .mobileComponent {
+        padding: 3px 6px;
+        border: 1px solid var(--md-sys-color-outline);
+        border-radius: 5px;
+        font-family: 'JetBrains Mono', monospace;
+    }
+}

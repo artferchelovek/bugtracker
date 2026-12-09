@@ -19,6 +19,10 @@ const viewFilters = {
 
 export type TicketView = keyof typeof viewFilters;
 
+export function ticketHref({ software_id, id }: TicketListItem) {
+  return `/tickets/${software_id}/${id}`;
+}
+
 export function defaultTicketStatus(view: TicketView): TicketFilters["status"] {
   if (view === "all") return "active";
   if (view === "review" || view === "rejected") return viewFilters[view].status;

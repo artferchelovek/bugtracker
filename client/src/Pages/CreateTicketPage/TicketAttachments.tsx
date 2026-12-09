@@ -1,3 +1,5 @@
+import { useState } from "react";
+import MobileDisclosure from "../../Components/MobileDisclosure/MobileDisclosure.tsx";
 import { ticketAttachmentAccept } from "../../logic/ticketAttachmentFiles.ts";
 import styles from "./CreateTicketPage.module.css";
 
@@ -6,6 +8,7 @@ interface TicketAttachmentsProps {
   fileError: string;
   onAddFiles: (files: FileList | null) => void;
   onRemoveFile: (index: number) => void;
+  collapsible?: boolean;
 }
 
 export default function TicketAttachments({
@@ -13,12 +16,11 @@ export default function TicketAttachments({
   fileError,
   onAddFiles,
   onRemoveFile,
+  collapsible = false,
 }: TicketAttachmentsProps) {
-  return (
-    <section className={styles.card}>
-      <div className={styles.row}>
-        <h2>ЛОГИ И ВЛОЖЕНИЯ</h2>
-      </div>
+  const [expanded, setExpanded] = useState(false);
+  const content = (
+    <>
       <div className={styles.note}>
         <p>Примечание</p>
         <p>
@@ -78,6 +80,27 @@ export default function TicketAttachments({
           </button>
         </div>
       ))}
+    </>
+  );
+  return (
+    <section className={styles.card}>
+      {collapsible ? (
+        <MobileDisclosure
+          title="ЛОГИ И ВЛОЖЕНИЯ"
+          titleId="ticket-attachments-title"
+          expanded={expanded}
+          onToggle={() => setExpanded(!expanded)}
+        >
+          {content}
+        </MobileDisclosure>
+      ) : (
+        <>
+          <div className={styles.row}>
+            <h2>ЛОГИ И ВЛОЖЕНИЯ</h2>
+          </div>
+          {content}
+        </>
+      )}
     </section>
   );
 }

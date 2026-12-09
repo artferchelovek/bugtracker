@@ -254,3 +254,18 @@
         flex-wrap: wrap;
     }
 }
+
+@media (max-width: 800px) {
+    .discussion {
+        scroll-margin-top: 12px;
+
+        textarea {
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+
+        button {
+            min-height: 44px;
+        }
+    }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import Button from "../../../Components/Button/Button.tsx";
+import MobileDisclosure from "../../../Components/MobileDisclosure/MobileDisclosure.tsx";
 import { project, type ProjectDetails } from "../../../logic/project.ts";
 import AddDevelopersModal from "./AddDevelopersModal.tsx";
 import ProjectCards from "./ProjectCards.tsx";
@@ -28,6 +29,7 @@ export default function TesterPage({
   const [loadError, setLoadError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [isAddDevelopersOpen, setIsAddDevelopersOpen] = useState(false);
+  const [showMetadata, setShowMetadata] = useState(false);
 
   useEffect(() => {
     if (!projectId) return;
@@ -145,21 +147,27 @@ export default function TesterPage({
             className={`${styles.card} ${styles.metadata}`}
             aria-labelledby="project-metadata-title"
           >
-            <h2 id="project-metadata-title">О проекте</h2>
-            <dl>
-              <div>
-                <dt>Владелец</dt>
-                <dd>{details.owner_login || details.owner_name || "—"}</dd>
-              </div>
-              <div>
-                <dt>Технологический стек</dt>
-                <dd>{details.tech_stack || "—"}</dd>
-              </div>
-              <div>
-                <dt>Контактная почта</dt>
-                <dd>{details.contact_email || "—"}</dd>
-              </div>
-            </dl>
+            <MobileDisclosure
+              title="О проекте"
+              titleId="project-metadata-title"
+              expanded={showMetadata}
+              onToggle={() => setShowMetadata(!showMetadata)}
+            >
+              <dl>
+                <div>
+                  <dt>Владелец</dt>
+                  <dd>{details.owner_login || details.owner_name || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Технологический стек</dt>
+                  <dd>{details.tech_stack || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Контактная почта</dt>
+                  <dd>{details.contact_email || "—"}</dd>
+                </div>
+              </dl>
+            </MobileDisclosure>
           </aside>
         </div>
       )}

@@ -343,3 +343,50 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.card > h2 {
+    font: var(--md-sys-typescale-body-large);
+}
+
+@media (max-width: 800px) {
+    .main {
+        padding: 8px 12px 12px;
+
+        h1,
+        .autosave {
+            text-align: start;
+        }
+    }
+
+    .form :is(.field, .step, .priority, button),
+    .projectFields select,
+    .dateInput input {
+        min-height: 44px;
+    }
+
+    .projectFields select {
+        font: var(--md-sys-typescale-body-large);
+    }
+
+    .step input {
+        font-size: 16px;
+    }
+
+    .dateInput input {
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .calendar {
+        display: none;
+    }
+
+    .form > .actions > button {
+        flex: 1 1 230px;
+    }
+
+    .dropzone input {
+        height: 100%;
+    }
+}

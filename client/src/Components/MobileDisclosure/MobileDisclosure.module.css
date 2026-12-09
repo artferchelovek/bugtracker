@@ -1,0 +1,32 @@
+.trigger {
+    display: none;
+}
+
+.panel {
+    display: grid;
+    min-width: 0;
+    gap: 10px;
+}
+
+@media (max-width: 800px) {
+    .desktopTitle,
+    .panel[data-expanded="false"] {
+        display: none;
+    }
+
+    .trigger {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-height: 44px;
+        width: 100%;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: var(--md-sys-typescale-title-medium);
+        font-weight: var(--md-ref-typeface-weight-bold);
+        text-align: start;
+        cursor: pointer;
+    }
+}

@@ -136,40 +136,66 @@ export default function AdminPage() {
               </p>
             )}
             {users?.length ? (
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Имя</th>
-                    <th scope="col">Логин</th>
-                    <th scope="col">Роль</th>
-                    <th scope="col">Должность</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <>
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Имя</th>
+                      <th scope="col">Логин</th>
+                      <th scope="col">Роль</th>
+                      <th scope="col">Должность</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {users.map((user) => (
+                      <tr key={user.id}>
+                        <td>{user.full_name}</td>
+                        <td>{user.login}</td>
+                        <td>
+                          <span className={styles.role} data-role={user.role}>
+                            {roleLabels[user.role] ?? user.role}
+                          </span>
+                        </td>
+                        <td>
+                          {user.position || "—"}{" "}
+                          <button
+                            className={styles.editLink}
+                            type="button"
+                            onClick={() => setEditingUser(user)}
+                            aria-label={`Изменить должность: ${user.full_name}`}
+                          >
+                            Изменить
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <ul className={styles.userCards}>
                   {users.map((user) => (
-                    <tr key={user.id}>
-                      <td>{user.full_name}</td>
-                      <td>{user.login}</td>
-                      <td>
+                    <li className={styles.userCard} key={user.id}>
+                      <div className={styles.userHeading}>
+                        <strong>{user.full_name}</strong>
                         <span className={styles.role} data-role={user.role}>
                           {roleLabels[user.role] ?? user.role}
                         </span>
-                      </td>
-                      <td>
-                        {user.position || "—"}{" "}
-                        <button
-                          className={styles.editLink}
-                          type="button"
-                          onClick={() => setEditingUser(user)}
-                          aria-label={`Изменить должность: ${user.full_name}`}
-                        >
-                          Изменить
-                        </button>
-                      </td>
-                    </tr>
+                      </div>
+                      <p className={styles.userLogin}>
+                        {user.login}
+                        {user.position ? ` · ${user.position}` : ""}
+                      </p>
+                      <button
+                        className={styles.editLink}
+                        type="button"
+                        onClick={() => setEditingUser(user)}
+                        aria-label={`Изменить должность: ${user.full_name}`}
+                      >
+                        Изменить должность
+                      </button>
+                    </li>
                   ))}
-                </tbody>
-              </table>
+                </ul>
+              </>
             ) : (
               !loadError && (
                 <p className={styles.message} role="status">
