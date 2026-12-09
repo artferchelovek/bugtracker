@@ -10,6 +10,8 @@ namespace server.Models
         public string PasswordHash { get; set; } = string.Empty;
         public string Position { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
+        public long? GitHubUserId { get; set; }
+        public string? GitHubLogin { get; set; }
         public bool IsActive { get; set; } = true;
 
         public Guid? RegisteredById { get; set; }

@@ -24,6 +24,9 @@ services:
       SMTP_FROM: "${SMTP_FROM:-}"
       SMTP_SECURE: "${SMTP_SECURE:-}"
       FRONTEND_PUBLIC_URL: "${FRONTEND_PUBLIC_URL:-}"
+      GITHUB_CLIENT_ID: "${GITHUB_CLIENT_ID:-}"
+      GITHUB_CLIENT_SECRET: "${GITHUB_CLIENT_SECRET:-}"
+      GITHUB_REDIRECT_URI: "${GITHUB_REDIRECT_URI:-}"
     volumes:
       - attachments_data:/app/storage/attachments
     depends_on:

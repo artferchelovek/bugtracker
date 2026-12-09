@@ -13,6 +13,7 @@ using server.Repositories;
 using server.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+var gitHubLinkSettings = GitHubLinkSettings.FromConfiguration(builder.Configuration);
 
 builder.Services.AddCors(options =>
 {
@@ -21,6 +22,16 @@ builder.Services.AddCors(options =>
         policy.AllowAnyOrigin()
               .AllowAnyHeader()
               .AllowAnyMethod();
+    });
+    options.AddPolicy("github-link", policy =>
+    {
+        if (gitHubLinkSettings != null)
+        {
+            policy.WithOrigins(gitHubLinkSettings.FrontendUri.GetLeftPart(UriPartial.Authority))
+                .WithMethods("POST")
+                .AllowAnyHeader()
+                .AllowCredentials();
+        }
     });
 });
 
@@ -99,6 +110,15 @@ builder.Services.AddScoped<IAdminRepository, AdminRepository>();
 builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddScoped<IAuthRepository, AuthRepository>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddHttpClient<GitHubLinkService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("BugTracker");
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+{
+    AllowAutoRedirect = false,
+    UseCookies = false
+});
 builder.Services.AddScoped<IEmailService, SmtpEmailService>();
 builder.Services.AddScoped<EmailAccountService>();
 builder.Services.AddSingleton<PasswordResetQueue>();

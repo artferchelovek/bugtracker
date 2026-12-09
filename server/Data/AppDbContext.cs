@@ -11,6 +11,7 @@ namespace server.Data
         }
 
         public DbSet<User> Users { get; set; }
+        public DbSet<GitHubLinkRequest> GitHubLinkRequests { get; set; }
         public DbSet<UserInvitation> UserInvitations { get; set; }
         public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
         public DbSet<Software> Softwares { get; set; }
@@ -32,6 +33,8 @@ namespace server.Data
                 entity.HasKey(m => m.Id);
                 entity.HasIndex(m => m.Login).IsUnique();
                 entity.HasIndex(m => m.Email);
+                entity.HasIndex(m => m.GitHubUserId).IsUnique();
+                entity.Property(m => m.GitHubLogin).HasMaxLength(100);
                 entity.Property<string>("NormalizedEmail")
                     .HasComputedColumnSql("lower(btrim(\"Email\"))", stored: true);
                 entity.HasIndex("NormalizedEmail")
@@ -48,6 +51,20 @@ namespace server.Data
                     .WithMany(a => a.RegisteredUsers)
                     .HasForeignKey(m => m.RegisteredById)
                     .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<GitHubLinkRequest>(entity =>
+            {
+                entity.HasKey(r => r.UserId);
+                entity.HasIndex(r => r.StateHash).IsUnique();
+                entity.Property(r => r.StateHash).HasMaxLength(64).IsRequired();
+                entity.Property(r => r.BrowserHash).HasMaxLength(64).IsRequired();
+                entity.Property(r => r.SessionStamp).HasMaxLength(64).IsRequired();
+                entity.Property(r => r.CodeVerifier).HasMaxLength(43).IsRequired();
+                entity.HasOne<User>()
+                    .WithOne()
+                    .HasForeignKey<GitHubLinkRequest>(r => r.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             modelBuilder.Entity<UserInvitation>(entity =>

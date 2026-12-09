@@ -188,6 +188,42 @@ namespace server.Data.Migrations
                     b.ToTable("Fixes");
                 });
 
+            modelBuilder.Entity("server.Models.GitHubLinkRequest", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BrowserHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("CodeVerifier")
+                        .IsRequired()
+                        .HasMaxLength(43)
+                        .HasColumnType("character varying(43)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SessionStamp")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("StateHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("StateHash")
+                        .IsUnique();
+
+                    b.ToTable("GitHubLinkRequests");
+                });
+
             modelBuilder.Entity("server.Models.PasswordResetToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -419,6 +455,13 @@ namespace server.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("GitHubLogin")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<long?>("GitHubUserId")
+                        .HasColumnType("bigint");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -451,6 +494,9 @@ namespace server.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Email");
+
+                    b.HasIndex("GitHubUserId")
+                        .IsUnique();
 
                     b.HasIndex("Login")
                         .IsUnique();
@@ -604,6 +650,15 @@ namespace server.Data.Migrations
                     b.Navigation("Ticket");
 
                     b.Navigation("VerifiedOn");
+                });
+
+            modelBuilder.Entity("server.Models.GitHubLinkRequest", b =>
+                {
+                    b.HasOne("server.Models.User", null)
+                        .WithOne()
+                        .HasForeignKey("server.Models.GitHubLinkRequest", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("server.Models.PasswordResetToken", b =>
