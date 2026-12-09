@@ -87,7 +87,7 @@ namespace server.Services
 
             var expirationMinutes = int.TryParse(_configuration["Jwt:AccessTokenExpirationMinutes"], out var minutes)
                 ? minutes
-                : 120;
+                : 1440;
 
             var jwt = new JwtSecurityToken(
                 issuer: null,
