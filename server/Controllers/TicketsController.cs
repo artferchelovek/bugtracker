@@ -6,6 +6,7 @@ using server.Services;
 namespace server.Controllers
 {
     [ApiController]
+    [ServiceFilter(typeof(ProjectMembershipFilter), Order = -2100)]
     [ServiceFilter(typeof(GitHubProjectAccessFilter))]
     [Route("api/software/{softwareId:guid}/tickets")]
     [Authorize]

@@ -53,6 +53,7 @@ namespace server.Controllers
         }
 
         [HttpGet("pull-requests")]
+        [ServiceFilter(typeof(ProjectMembershipFilter), Order = -2100)]
         [Authorize(Roles = "Developer")]
         [ProducesResponseType(typeof(List<GitHubPullRequestDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -75,6 +76,7 @@ namespace server.Controllers
         }
 
         [HttpGet("my-pull-requests")]
+        [ServiceFilter(typeof(ProjectMembershipFilter), Order = -2100)]
         [ProducesResponseType(typeof(List<AttachedGitHubPullRequestDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> GetMyPullRequestsAsync(Guid softwareId, CancellationToken ct)
