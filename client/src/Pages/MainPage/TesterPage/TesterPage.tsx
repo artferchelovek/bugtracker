@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import Button from "../../../Components/Button/Button.tsx";
+import BindGitHubRepositoryModal from "../../../Components/GitHub/BindGitHubRepositoryModal.tsx";
+import {
+  githubError,
+  githubErrorCode,
+  githubUrl,
+} from "../../../logic/github.ts";
 import MobileDisclosure from "../../../Components/MobileDisclosure/MobileDisclosure.tsx";
 import { project, type ProjectDetails } from "../../../logic/project.ts";
 import AddDevelopersModal from "./AddDevelopersModal.tsx";
@@ -26,10 +32,13 @@ export default function TesterPage({
   const [selectedProject, setSelectedProject] = useState<ProjectDetails | null>(
     null,
   );
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [repositoryAccessRequired, setRepositoryAccessRequired] =
+    useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [isAddDevelopersOpen, setIsAddDevelopersOpen] = useState(false);
   const [showMetadata, setShowMetadata] = useState(false);
+  const [binding, setBinding] = useState(false);
 
   useEffect(() => {
     if (!projectId) return;
@@ -40,8 +49,13 @@ export default function TesterPage({
       .then((details) => {
         if (!controller.signal.aborted) setSelectedProject(details);
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setLoadError(true);
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setLoadError(githubError(error, "Не удалось загрузить проект."));
+          setRepositoryAccessRequired(
+            githubErrorCode(error) === "github_repository_access_required",
+          );
+        }
       });
     return () => controller.abort();
   }, [projectId, loadAttempt]);
@@ -57,11 +71,16 @@ export default function TesterPage({
             </p>
           ) : loadError ? (
             <>
-              <p role="alert">Не удалось загрузить проект.</p>
+              <p role="alert">{loadError}</p>
+              {repositoryAccessRequired && (
+                <Link className={styles.sectionLink} to="/profile#github">
+                  Проверить подключение GitHub
+                </Link>
+              )}
               <Button
                 variant="secondary"
                 onClick={() => {
-                  setLoadError(false);
+                  setLoadError("");
                   setLoadAttempt((attempt) => attempt + 1);
                 }}
               >
@@ -78,6 +97,8 @@ export default function TesterPage({
 
   const details = selectedProject;
   const canEdit = userId === details.owner_id;
+  const repository = details.github_repository;
+  const repositoryUrl = repository && githubUrl(repository.html_url);
 
   function append<K extends Exclude<ProjectSection, "developers">>(
     key: K,
@@ -166,10 +187,50 @@ export default function TesterPage({
                   <dt>Контактная почта</dt>
                   <dd>{details.contact_email || "—"}</dd>
                 </div>
+                <div>
+                  <dt>Репозиторий GitHub</dt>
+                  <dd>
+                    {repository ? (
+                      repositoryUrl ? (
+                        <a
+                          href={repositoryUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {repository.full_name}
+                        </a>
+                      ) : (
+                        repository.full_name
+                      )
+                    ) : canEdit ? (
+                      <Button
+                        variant="secondary"
+                        onClick={() => setBinding(true)}
+                      >
+                        Подключить репозиторий
+                      </Button>
+                    ) : (
+                      "—"
+                    )}
+                  </dd>
+                </div>
               </dl>
             </MobileDisclosure>
           </aside>
         </div>
+      )}
+      {binding && (
+        <BindGitHubRepositoryModal
+          projectId={projectId}
+          onClose={() => setBinding(false)}
+          onBound={(repository) => {
+            setSelectedProject(
+              (current) =>
+                current && { ...current, github_repository: repository },
+            );
+            setBinding(false);
+          }}
+        />
       )}
       {isAddDevelopersOpen && (
         <AddDevelopersModal

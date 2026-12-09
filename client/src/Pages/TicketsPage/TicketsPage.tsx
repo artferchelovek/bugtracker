@@ -9,6 +9,7 @@ import TicketPriorityBadge from "../../Components/TicketPriorityBadge/TicketPrio
 import TicketStatusBadge from "../../Components/TicketStatusBadge/TicketStatusBadge.tsx";
 import { useEffect, useState } from "react";
 import { ticket, type TicketListItem } from "../../logic/ticket.ts";
+import { githubError, githubErrorCode } from "../../logic/github.ts";
 import {
   defaultTicketStatus,
   loadTicketView,
@@ -42,7 +43,8 @@ const ticketViews = [
 ] as const;
 
 type TicketResult =
-  { key: string; tickets: TicketListItem[] } | { key: string; error: true };
+  | { key: string; tickets: TicketListItem[] }
+  | { key: string; error: string; githubAccess: boolean };
 
 export default function TicketsPage() {
   const { user } = useAuth();
@@ -142,8 +144,12 @@ export default function TicketsPage() {
           if (!signal.aborted) setResult({ key: requestKey, tickets: rows });
         } catch (error) {
           if (signal.aborted) return;
-          setResult({ key: requestKey, error: true });
-          console.error(error);
+          setResult({
+            key: requestKey,
+            error: githubError(error, "Не удалось загрузить тикеты."),
+            githubAccess:
+              githubErrorCode(error) === "github_repository_access_required",
+          });
         }
       },
       searchTerm ? 250 : 0,
@@ -354,7 +360,14 @@ export default function TicketsPage() {
                 <p role="status">Загрузка тикетов…</p>
               )}
               {currentResult && "error" in currentResult && (
-                <p role="alert">Не удалось загрузить тикеты.</p>
+                <div>
+                  <p role="alert">{currentResult.error}</p>
+                  {currentResult.githubAccess && (
+                    <Link to="/profile#github">
+                      Проверить подключение GitHub
+                    </Link>
+                  )}
+                </div>
               )}
               {tickets?.length === 0 && <p role="status">Тикеты не найдены.</p>}
 

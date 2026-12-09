@@ -53,10 +53,11 @@ export const project = {
   },
 
   create: async (data: {
-    Name: string;
-    ContactEmail: string | null;
-    TechStack: string | null;
-    DeveloperIds?: string[];
+    name: string;
+    contact_email: string | null;
+    tech_stack: string | null;
+    developer_ids?: string[];
+    github_repository_id?: number;
   }) => {
     const response = await api.post<Project>("/software", data);
     return response.data;

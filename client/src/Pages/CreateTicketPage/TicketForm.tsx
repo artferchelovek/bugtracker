@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { isAxiosError } from "axios";
+import { Link } from "react-router";
+import { githubError, githubErrorCode } from "../../logic/github.ts";
 import Button from "../../Components/Button/Button.tsx";
 import {
   ticket,
@@ -66,6 +68,7 @@ export default function TicketForm({
   const [savedAt, setSavedAt] = useState(initial.savedAt);
   const [options, setOptions] = useState<TicketOptions | null>(null);
   const [optionsError, setOptionsError] = useState("");
+  const [githubAccessRequired, setGithubAccessRequired] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -83,9 +86,15 @@ export default function TicketForm({
     ticket
       .getOptions(projectId, controller.signal)
       .then(setOptions)
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setOptionsError("Не удалось загрузить параметры проекта.");
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setOptionsError(
+            githubError(error, "Не удалось загрузить параметры проекта."),
+          );
+          setGithubAccessRequired(
+            githubErrorCode(error) === "github_repository_access_required",
+          );
+        }
       });
     return () => controller.abort();
   }, [projectId]);
@@ -226,6 +235,9 @@ export default function TicketForm({
         >
           {message}
         </p>
+        {githubAccessRequired && (
+          <Link to="/profile#github">Проверить подключение GitHub</Link>
+        )}
       </main>
     );
   }

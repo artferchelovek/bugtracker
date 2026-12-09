@@ -1,0 +1,30 @@
+.fields, .fields label {
+    display: grid;
+    min-width: 0;
+    gap: 8px;
+}
+
+.fields :is(select, input) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 36px;
+    padding: 6px 8px;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: 5px;
+    background: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+    font: var(--md-sys-typescale-body-medium);
+}
+
+.fields a {
+    color: var(--md-sys-color-on-primary-container);
+    overflow-wrap: anywhere;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+}
