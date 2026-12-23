@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using server.Data;
 using server.DTOs;
 using server.Models;
 using server.Models.Enums;
@@ -10,12 +12,17 @@ namespace server.Services
         private readonly ITicketRepository _repository;
         private readonly IAttachmentStorage _attachmentStorage;
         private readonly GitHubProjectService _github;
+        private readonly AppDbContext _db;
+        private readonly TicketNotificationService _notifications;
 
-        public TicketService(ITicketRepository repository, IAttachmentStorage attachmentStorage, GitHubProjectService github)
+        public TicketService(ITicketRepository repository, IAttachmentStorage attachmentStorage, GitHubProjectService github,
+            AppDbContext db, TicketNotificationService notifications)
         {
             _repository = repository;
             _attachmentStorage = attachmentStorage;
             _github = github;
+            _db = db;
+            _notifications = notifications;
         }
 
         public async Task<List<TicketListItemDto>> GetTicketsAsync(Guid softwareId, Guid currentUserId, TicketFilterDto filter)
@@ -101,6 +108,8 @@ namespace server.Services
 
             _repository.Add(ticket);
             _repository.AddHistoryRange(history);
+            if (!dto.IsDraft)
+                await _notifications.StageAsync(ticket, opened: true);
             await _repository.SaveChangesAsync();
 
             var created = await _repository.GetByIdWithDetailsAsync(ticket.Id, softwareId);
@@ -110,6 +119,8 @@ namespace server.Services
         public async Task<TicketDetailsDto> PublishTicketAsync(Guid softwareId, Guid ticketId, Guid currentUserId)
         {
             var tester = await GetRequiredTesterAsync(currentUserId);
+            await using var transaction = await _db.Database.BeginTransactionAsync();
+            await LockTicketAsync(ticketId, softwareId);
             var ticket = await GetRequiredTicketAsync(ticketId, softwareId);
 
             if (ticket.ReporterId != tester.Id)
@@ -132,7 +143,9 @@ namespace server.Services
 
             var history = CreateHistoryEntry(ticket.Id, tester.Id, "status", TicketStatus.DRAFT.ToString(), TicketStatus.OPEN.ToString(), now);
             _repository.AddHistoryRange(new[] { history });
+            await _notifications.StageAsync(ticket, opened: true);
             await _repository.SaveChangesAsync();
+            await transaction.CommitAsync();
 
             var updated = await _repository.GetByIdWithDetailsAsync(ticket.Id, softwareId);
             return MapToDetailsDto(updated!);
@@ -141,6 +154,8 @@ namespace server.Services
         public async Task<TicketDetailsDto> UpdateTicketAsync(Guid softwareId, Guid ticketId, UpdateTicketDto dto, Guid currentUserId)
         {
             var tester = await GetRequiredTesterAsync(currentUserId);
+            await using var transaction = await _db.Database.BeginTransactionAsync();
+            await LockTicketAsync(ticketId, softwareId);
             var ticket = await GetRequiredTicketAsync(ticketId, softwareId);
 
             if (ticket.Status == TicketStatus.DRAFT && ticket.ReporterId != tester.Id)
@@ -243,6 +258,8 @@ namespace server.Services
                 historyEntries.Add(CreateHistoryEntry(ticket.Id, tester.Id, "assignee", ticket.Assignee?.FullName, assignee?.FullName, now));
                 ticket.AssigneeId = assignee?.Id;
                 ticket.Assignee = assignee;
+                if (!isDraft && assignee != null)
+                    await _notifications.StageAsync(ticket, opened: false);
             }
 
             if (historyEntries.Count > 0)
@@ -252,8 +269,15 @@ namespace server.Services
                 await _repository.SaveChangesAsync();
             }
 
+            await transaction.CommitAsync();
             var updated = await _repository.GetByIdWithDetailsAsync(ticket.Id, softwareId);
             return MapToDetailsDto(updated!);
+        }
+
+        private Task LockTicketAsync(Guid ticketId, Guid softwareId)
+        {
+            return _db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM \"Tickets\" WHERE \"Id\" = {ticketId} AND \"SoftwareId\" = {softwareId} FOR UPDATE");
         }
 
         public async Task<bool> DeleteTicketAsync(Guid softwareId, Guid ticketId, Guid currentUserId)

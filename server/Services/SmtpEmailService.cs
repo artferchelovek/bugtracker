@@ -36,6 +36,16 @@ namespace server.Services
                 cancellationToken);
         }
 
+        public Task SendTicketNotificationAsync(string email, string projectName, string ticketTitle,
+            Guid softwareId, Guid ticketId, bool isAssignment, CancellationToken cancellationToken)
+        {
+            var subject = isAssignment ? "Вам назначен тикет" : "Создан новый тикет";
+            var text = $"{projectName} — {ticketTitle}";
+            var link = BuildFrontendUrl($"/tickets/{softwareId}/{ticketId}");
+            return SendAsync(email, subject, $"{text}\n\n{link}",
+                BuildHtml(subject, text, "Открыть тикет", link), cancellationToken);
+        }
+
         private static string BuildHtml(string title, string text, string button, string link, string? note = null)
         {
             var safeLink = WebUtility.HtmlEncode(link);
@@ -86,6 +96,11 @@ namespace server.Services
 
         private string BuildLink(string path, string token)
         {
+            return QueryHelpers.AddQueryString(BuildFrontendUrl(path), "token", token);
+        }
+
+        private string BuildFrontendUrl(string path)
+        {
             var publicUrl = _configuration["FRONTEND_PUBLIC_URL"];
             if (!Uri.TryCreate(publicUrl, UriKind.Absolute, out var uri)
                 || (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
@@ -94,7 +109,7 @@ namespace server.Services
                 throw new InvalidOperationException("FRONTEND_PUBLIC_URL must be an HTTPS URL or a local HTTP URL.");
             }
 
-            return QueryHelpers.AddQueryString(uri.AbsoluteUri.TrimEnd('/') + path, "token", token);
+            return uri.AbsoluteUri.TrimEnd('/') + path;
         }
 
         private async Task SendAsync(string email, string subject, string text, string html, CancellationToken cancellationToken)
