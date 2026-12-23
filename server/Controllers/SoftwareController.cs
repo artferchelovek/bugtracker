@@ -290,6 +290,10 @@ namespace server.Controllers
                 var result = await _service.UpdateDevelopersAsync(id, dto, userId);
                 return Ok(result);
             }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new { Message = ex.Message });
+            }
             catch (KeyNotFoundException ex)
             {
                 return NotFound(new { Message = ex.Message });
@@ -301,6 +305,34 @@ namespace server.Controllers
             catch (ArgumentException ex)
             {
                 return BadRequest(new { Message = ex.Message });
+            }
+        }
+
+        [HttpDelete("{id:guid}/{section:regex(^(developers|releases|environments|components)$)}/{itemId:guid}")]
+        [Authorize(Roles = "Tester")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> DeleteProjectItemAsync(Guid id, string section, Guid itemId)
+        {
+            try
+            {
+                await _service.DeleteProjectItemAsync(id, section.ToLowerInvariant(), itemId, GetCurrentUserId());
+                return NoContent();
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { Message = ex.Message });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { Message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new { Message = ex.Message });
             }
         }
 

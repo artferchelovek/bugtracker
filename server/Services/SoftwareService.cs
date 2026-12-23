@@ -1,3 +1,6 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using server.Data;
 using server.Models.Enums;
 using server.DTOs;
 using server.Models;
@@ -12,14 +15,85 @@ namespace server.Services
         private readonly IAttachmentStorage _attachmentStorage;
         private readonly ILogger<SoftwareService> _logger;
         private readonly GitHubProjectService _github;
+        private readonly AppDbContext _db;
 
         public SoftwareService(ISoftwareRepository repository, IAttachmentStorage attachmentStorage,
-            ILogger<SoftwareService> logger, GitHubProjectService github)
+            ILogger<SoftwareService> logger, GitHubProjectService github, AppDbContext db)
         {
             _repository = repository;
             _attachmentStorage = attachmentStorage;
             _logger = logger;
             _github = github;
+            _db = db;
+        }
+
+        public async Task DeleteProjectItemAsync(Guid softwareId, string section, Guid itemId, Guid currentUserId)
+        {
+            var software = await ValidateOwnerAccessAsync(softwareId, currentUserId);
+            var tickets = _db.Tickets.Where(t => t.SoftwareId == softwareId);
+            await using var transaction = await _db.Database.BeginTransactionAsync();
+
+            switch (section)
+            {
+                case "developers":
+                    var developer = software.Members.SingleOrDefault(u => u.Id == itemId && u.Role == UserRole.Developer)
+                        ?? throw new KeyNotFoundException("Разработчик не найден в проекте.");
+                    await EnsureDevelopersHaveNoActiveTicketsAsync(softwareId, [itemId]);
+                    software.Members.Remove(developer);
+                    break;
+                case "components":
+                    var component = software.Components.SingleOrDefault(c => c.Id == itemId)
+                        ?? throw new KeyNotFoundException("Компонент не найден в проекте.");
+                    if (await tickets.AnyAsync(t => t.ComponentId == itemId))
+                        throw new InvalidOperationException("Компонент используется в тикетах.");
+                    _db.Components.Remove(component);
+                    break;
+                case "environments":
+                    var environment = software.Environments.SingleOrDefault(e => e.Id == itemId)
+                        ?? throw new KeyNotFoundException("Окружение не найдено в проекте.");
+                    if (await tickets.AnyAsync(t => t.EnvironmentId == itemId)
+                        || await _db.Fixes.AnyAsync(f => f.VerifiedOnEnvId == itemId))
+                        throw new InvalidOperationException("Окружение используется в тикетах или исправлениях.");
+                    _db.Environments.Remove(environment);
+                    break;
+                case "releases":
+                    var releases = await _db.Releases.FromSqlInterpolated(
+                        $"SELECT * FROM \"Releases\" WHERE \"Id\" = {itemId} AND \"SoftwareId\" = {softwareId} FOR UPDATE")
+                        .ToListAsync();
+                    var release = releases.SingleOrDefault()
+                        ?? throw new KeyNotFoundException("Релиз не найден в проекте.");
+                    if (await tickets.AnyAsync(t => t.FoundInReleaseId == itemId || t.FixedInReleaseId == itemId))
+                        throw new InvalidOperationException("Релиз используется в тикетах.");
+                    _db.Releases.Remove(release);
+                    break;
+                default:
+                    throw new KeyNotFoundException("Раздел проекта не найден.");
+            }
+
+            try
+            {
+                await _repository.SaveChangesAsync();
+                await transaction.CommitAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new InvalidOperationException("Данные проекта изменились. Обновите страницу.");
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+                { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+            {
+                throw new InvalidOperationException("Этот элемент используется в тикетах или исправлениях.", ex);
+            }
+        }
+
+        private async Task EnsureDevelopersHaveNoActiveTicketsAsync(Guid softwareId, Guid[] developerIds)
+        {
+            if (developerIds.Length > 0 && await _db.Tickets.AnyAsync(t => t.SoftwareId == softwareId
+                && t.AssigneeId.HasValue && developerIds.Contains(t.AssigneeId.Value)
+                && t.Status != TicketStatus.CLOSED && t.Status != TicketStatus.REJECTED))
+            {
+                throw new InvalidOperationException("Сначала переназначьте активные тикеты разработчика.");
+            }
         }
 
         public async Task DeleteSoftwareAsync(Guid softwareId, Guid currentUserId)
@@ -428,6 +502,8 @@ namespace server.Services
             }
 
             var currentDevelopers = software.Members.Where(u => u.Role == UserRole.Developer).ToList();
+            await EnsureDevelopersHaveNoActiveTicketsAsync(softwareId,
+                currentDevelopers.Where(u => !distinctIds.Contains(u.Id)).Select(u => u.Id).ToArray());
             foreach (var existing in currentDevelopers)
             {
                 if (!distinctIds.Contains(existing.Id))
