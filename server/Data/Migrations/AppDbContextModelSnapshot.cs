@@ -445,6 +445,44 @@ namespace server.Data.Migrations
                     b.ToTable("TicketHistories");
                 });
 
+            modelBuilder.Entity("server.Models.TicketNotification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EmailAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsAssignment")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("NextEmailAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NextEmailAttemptAt");
+
+                    b.HasIndex("TicketId");
+
+                    b.HasIndex("RecipientId", "CreatedAt", "Id");
+
+                    b.ToTable("TicketNotifications");
+                });
+
             modelBuilder.Entity("server.Models.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -781,6 +819,23 @@ namespace server.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("ChangedBy");
+
+                    b.Navigation("Ticket");
+                });
+
+            modelBuilder.Entity("server.Models.TicketNotification", b =>
+                {
+                    b.HasOne("server.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("server.Models.Ticket", "Ticket")
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Ticket");
                 });
