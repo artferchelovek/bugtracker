@@ -8,6 +8,7 @@ import SideMenu from "../../Components/SideMenu/SideMenu.tsx";
 import navigation from "../../Components/SideMenu/SideMenu.module.css";
 import TicketPriorityBadge from "../../Components/TicketPriorityBadge/TicketPriorityBadge.tsx";
 import TicketStatusBadge from "../../Components/TicketStatusBadge/TicketStatusBadge.tsx";
+import { roleLabels } from "../../logic/admin.ts";
 import type { User } from "../../logic/auth.ts";
 import { useAuth } from "../../logic/authContext.ts";
 import { githubErrorCode, githubUrl } from "../../logic/github.ts";
@@ -558,11 +559,11 @@ function TicketContent({
                         <dd>{details.environment_name || "—"}</dd>
                       </div>
                       <div>
-                        <dt>Автор (QA)</dt>
+                        <dt>Автор ({roleLabels.Tester})</dt>
                         <dd>{details.reporter_name || "—"}</dd>
                       </div>
                       <div>
-                        <dt>Ответственный (Dev)</dt>
+                        <dt>Ответственный ({roleLabels.Developer})</dt>
                         <dd className={styles.assignee}>
                           {details.assignee_name || (!canTake && "—")}
                           {canTake && (

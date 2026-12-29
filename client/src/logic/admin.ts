@@ -2,8 +2,8 @@ import { api } from "./api.ts";
 import type { User } from "./auth.ts";
 
 export const roleLabels: Record<User["role"], string> = {
-  Tester: "Тестировщик",
-  Developer: "Разработчик",
+  Tester: "QA",
+  Developer: "Dev",
   Admin: "Администратор",
 };
 
