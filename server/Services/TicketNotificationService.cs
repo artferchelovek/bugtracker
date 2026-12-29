@@ -33,25 +33,40 @@ namespace server.Services
         public async Task<TicketNotificationInboxDto> GetInboxAsync(Guid userId, int offset, int limit, CancellationToken ct)
         {
             var query = GetMemberNotifications(userId);
-            var projects = await query.Select(n => new
-            {
-                Id = n.Ticket.SoftwareId,
-                RepositoryId = n.Ticket.Software!.GitHubRepositoryId
-            }).Distinct().ToListAsync(ct);
-            var repositories = await github.GetVisibleRepositoriesAsync(
-                projects.Where(p => p.RepositoryId.HasValue).Select(p => p.RepositoryId!.Value), userId, ct);
-            var visibleIds = projects.Where(p => !p.RepositoryId.HasValue || repositories.ContainsKey(p.RepositoryId.Value))
-                .Select(p => p.Id).ToArray();
-            query = query.Where(n => visibleIds.Contains(n.Ticket.SoftwareId));
+            var page = await query.OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id)
+                .Skip(offset).Take(limit + 1)
+                .Select(n => new
+                {
+                    n.Id,
+                    RepositoryId = n.Ticket.Software!.GitHubRepositoryId
+                }).ToListAsync(ct);
 
-            var unread = await query.CountAsync(n => n.ReadAt == null, ct);
-            var items = await query.OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id)
-                .Skip(offset).Take(limit)
+            var candidates = page.Take(limit).ToList();
+            var repositoryIds = candidates.Where(n => n.RepositoryId.HasValue)
+                .Select(n => n.RepositoryId!.Value).Distinct().ToArray();
+            var repositories = await github.GetVisibleRepositoriesAsync(repositoryIds, userId, ct,
+                allowPartialResults: false);
+            var visibleRepositoryIds = repositories.Keys.ToArray();
+            var candidateIds = candidates.Select(n => n.Id).ToArray();
+            var visible = query.Where(n => n.Ticket.Software!.GitHubRepositoryId == null
+                || visibleRepositoryIds.Contains(n.Ticket.Software.GitHubRepositoryId.Value));
+            var unreadQuery = query.Where(n => n.ReadAt == null);
+            var unread = await unreadQuery.GroupBy(_ => 1).Select(group => new
+            {
+                HasUnchecked = group.Count(n => n.Ticket.Software!.GitHubRepositoryId.HasValue
+                    && !repositoryIds.Contains(n.Ticket.Software.GitHubRepositoryId.Value)) > 0,
+                VisibleCount = group.Count(n => n.Ticket.Software!.GitHubRepositoryId == null
+                    || visibleRepositoryIds.Contains(n.Ticket.Software.GitHubRepositoryId.Value))
+            }).SingleOrDefaultAsync(ct);
+            var items = await visible.Where(n => candidateIds.Contains(n.Id))
+                .OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id)
                 .Select(n => new TicketNotificationDto(n.Id, n.TicketId, n.Ticket.SoftwareId, n.Ticket.Title,
                     n.Ticket.Software!.Name, n.IsAssignment ? "ticket_assigned" : "ticket_created",
                     n.CreatedAt, n.ReadAt))
                 .ToListAsync(ct);
-            return new TicketNotificationInboxDto(unread, items);
+            int? unreadCount = unread?.HasUnchecked == true ? null : unread?.VisibleCount ?? 0;
+            int? nextOffset = page.Count > limit && offset <= int.MaxValue - limit ? offset + limit : null;
+            return new TicketNotificationInboxDto(unreadCount, items, nextOffset);
         }
 
         public async Task<bool> MarkReadAsync(Guid userId, Guid notificationId, CancellationToken ct)
