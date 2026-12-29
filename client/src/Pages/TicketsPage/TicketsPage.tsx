@@ -406,12 +406,11 @@ export default function TicketsPage() {
                               {`${ticket.title.slice(0, 50)}${ticket.title.length > 50 ? ".." : ""}`}
                             </Link>
                             <span>
-                              {`${ticket.steps_to_reproduce
-                                .replace("\n", " → ")
-                                .slice(
-                                  0,
-                                  50,
-                                )}${ticket.steps_to_reproduce.length > 50 ? ".." : ""}`}
+                              {ticket.steps_to_reproduce
+                                .split(/\r?\n/)
+                                .map((step) => step.trim())
+                                .filter(Boolean)
+                                .join(" → ")}
                             </span>
                           </div>
                         </td>
