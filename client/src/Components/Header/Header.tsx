@@ -1,4 +1,5 @@
 import styles from "./Header.module.css";
+import { roleLabels } from "../../logic/admin.ts";
 import type { User } from "../../logic/auth.ts";
 import { Link, useNavigate } from "react-router";
 import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
@@ -328,7 +329,7 @@ export default function Header(props: HeaderProps) {
           </span>
           <div className={styles.profileInfo}>
             <p className={styles.name}>{user.full_name}</p>
-            <p className={styles.role}>{user.role}</p>
+            <p className={styles.role}>{roleLabels[user.role] ?? user.role}</p>
           </div>
         </Link>
       )}

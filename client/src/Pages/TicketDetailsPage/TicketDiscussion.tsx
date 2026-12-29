@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import Button from "../../Components/Button/Button.tsx";
 import Modal from "../../Components/Modal/Modal.tsx";
+import { roleLabels } from "../../logic/admin.ts";
 import type { User } from "../../logic/auth.ts";
 import type { TicketDetails } from "../../logic/ticket.ts";
 import {
@@ -16,7 +17,6 @@ const dateTime = new Intl.DateTimeFormat("ru", {
   dateStyle: "short",
   timeStyle: "short",
 });
-const roleLabels = { Tester: "Тестировщик", Developer: "Разработчик", "": "" };
 
 function quoteComment(comment: TicketComment) {
   const { body } = readComment(comment.text);
