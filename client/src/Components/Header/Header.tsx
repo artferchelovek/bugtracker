@@ -63,27 +63,49 @@ function AddProjectList(props: {
   onClose: () => void;
   onAdded: (project: Project) => void;
 }) {
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [search, setSearch] = useState("");
+  const [result, setResult] = useState<
+    { query: string; projects: Project[] } | { query: string; error: string }
+  >();
   const [isCreating, setIsCreating] = useState(false);
   const [projectToAdd, setProjectToAdd] = useState<Project | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const getAllProjects = async () => {
-      try {
-        const res = await project.getAllProjects();
-        const sortedProjects = [...res].sort(
-          (a, b) => Number(b.is_in_my_list) - Number(a.is_in_my_list),
-        );
-        setProjects(sortedProjects);
-      } catch {
-        setError("Не удалось загрузить проекты.");
-      }
-    };
+  const searchTerm = search.trim();
+  const currentResult = result?.query === searchTerm ? result : undefined;
+  const projects = currentResult && "projects" in currentResult
+    ? currentResult.projects
+    : [];
 
-    getAllProjects();
-  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = window.setTimeout(
+      async () => {
+        try {
+          const response = await project.getAllProjects(searchTerm, signal);
+          const projects = [...response].sort(
+            (a, b) => Number(b.is_in_my_list) - Number(a.is_in_my_list),
+          );
+          if (!signal.aborted) setResult({ query: searchTerm, projects });
+        } catch {
+          if (!signal.aborted) {
+            setResult({
+              query: searchTerm,
+              error: "Не удалось загрузить проекты.",
+            });
+          }
+        }
+      },
+      searchTerm ? 250 : 0,
+    );
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchTerm]);
 
   async function addProject() {
     if (!projectToAdd || isAdding) return;
@@ -118,7 +140,23 @@ function AddProjectList(props: {
         if (isAdding) event.preventDefault();
       }}
     >
-      <Search textPlaceholder="поиск проекта" />
+      <Search
+        textPlaceholder="поиск проекта"
+        value={search}
+        onValueChange={(value) => {
+          setSearch(value);
+          setProjectToAdd(null);
+          setError("");
+        }}
+      />
+      {currentResult && "error" in currentResult && (
+        <p className={styles.formError} role="alert">
+          {currentResult.error}
+        </p>
+      )}
+      {currentResult && "projects" in currentResult && projects.length === 0 && (
+        <p role="status">Проекты не найдены.</p>
+      )}
       {projects.map((project) => (
         <button
           type="button"

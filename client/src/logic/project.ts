@@ -114,12 +114,14 @@ export const project = {
       });
   },
 
-  getAllProjects: async () => {
+  getAllProjects: async (search?: string, signal?: AbortSignal) => {
     return await api
       .get<Project[]>("/software", {
         params: {
           my_only: false,
+          search: search || undefined,
         },
+        signal,
       })
       .then((res) => {
         return res.data;
