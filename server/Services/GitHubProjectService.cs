@@ -53,7 +53,7 @@ namespace server.Services
         }
 
         public async Task<Dictionary<long, GitHubRepositoryDto>> GetVisibleRepositoriesAsync(
-            IEnumerable<long> repositoryIds, Guid userId, CancellationToken ct)
+            IEnumerable<long> repositoryIds, Guid userId, CancellationToken ct, bool allowPartialResults = true)
         {
             var ids = repositoryIds.Distinct().ToArray();
             var visible = new Dictionary<long, GitHubRepositoryDto>();
@@ -67,7 +67,7 @@ namespace server.Services
             {
                 token = await GetUserTokenAsync(userId, ct);
             }
-            catch (Exception ex) when (IsGitHubFailure(ex, ct))
+            catch (Exception ex) when (allowPartialResults && IsGitHubFailure(ex, ct))
             {
                 _logger.LogWarning("Не удалось получить пользовательский GitHub-токен при проверке списка проектов.");
             }
@@ -81,13 +81,14 @@ namespace server.Services
             {
                 try
                 {
-                    var repository = await FindVisibleRepositoryAsync(id, token, cancellationToken);
+                    var repository = await FindVisibleRepositoryAsync(id, token, cancellationToken,
+                        allowPartialResults);
                     if (repository != null)
                     {
                         results[id] = repository;
                     }
                 }
-                catch (Exception ex) when (IsGitHubFailure(ex, cancellationToken))
+                catch (Exception ex) when (allowPartialResults && IsGitHubFailure(ex, cancellationToken))
                 {
                     _logger.LogWarning("Не удалось проверить доступ к GitHub-репозиторию {RepositoryId}.", id);
                 }
@@ -99,12 +100,14 @@ namespace server.Services
         private static bool IsGitHubFailure(Exception ex, CancellationToken ct) =>
             !ct.IsCancellationRequested && ex is HttpRequestException or JsonException or OperationCanceledException;
 
-        private async Task<GitHubRepositoryDto?> FindVisibleRepositoryAsync(long id, string? token, CancellationToken ct)
+        private async Task<GitHubRepositoryDto?> FindVisibleRepositoryAsync(long id, string? token, CancellationToken ct,
+            bool suppressForbidden = true)
         {
-            var repository = token == null ? null : await TryGetAsync<GitHubRepositoryDto>($"/repositories/{id}", token, ct);
+            var repository = token == null ? null : await TryGetAsync<GitHubRepositoryDto>($"/repositories/{id}", token, ct,
+                suppressForbidden);
             if (repository?.Id != id)
             {
-                repository = await TryGetAsync<GitHubRepositoryDto>($"/repositories/{id}", null, ct);
+                repository = await TryGetAsync<GitHubRepositoryDto>($"/repositories/{id}", null, ct, suppressForbidden);
                 if (repository?.Id != id || repository.Visibility != "public" || repository.IsPrivate)
                 {
                     repository = null;
@@ -357,14 +360,15 @@ namespace server.Services
             return _settings == null ? Task.FromResult<string?>(null) : _github.GetAccessTokenAsync(_settings, id, ct);
         }
 
-        private async Task<T?> TryGetAsync<T>(string path, string? token, CancellationToken ct) where T : class
+        private async Task<T?> TryGetAsync<T>(string path, string? token, CancellationToken ct,
+            bool suppressForbidden = true) where T : class
         {
             try
             {
                 return await _github.GetAsync<T>(path, token, ct);
             }
-            catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound
-                or HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)
+            catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Unauthorized
+                || (suppressForbidden && ex.StatusCode == HttpStatusCode.Forbidden))
             {
                 return null;
             }

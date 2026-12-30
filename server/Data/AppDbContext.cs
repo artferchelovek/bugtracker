@@ -23,10 +23,19 @@ namespace server.Data
         public DbSet<Comment> Comments { get; set; }
         public DbSet<Attachment> Attachments { get; set; }
         public DbSet<TicketHistory> TicketHistories { get; set; }
+        public DbSet<TicketNotification> TicketNotifications { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<TicketNotification>(entity =>
+            {
+                entity.HasIndex(n => new { n.RecipientId, n.CreatedAt, n.Id });
+                entity.HasIndex(n => n.NextEmailAttemptAt);
+                entity.HasOne<User>().WithMany().HasForeignKey(n => n.RecipientId);
+                entity.HasOne(n => n.Ticket).WithMany().HasForeignKey(n => n.TicketId);
+            });
 
             modelBuilder.Entity<User>(entity =>
             {

@@ -132,6 +132,8 @@ builder.Services.AddHttpClient<GitHubLinkService>(client =>
 });
 builder.Services.AddScoped<IEmailService, SmtpEmailService>();
 builder.Services.AddScoped<EmailAccountService>();
+builder.Services.AddScoped<TicketNotificationService>();
+builder.Services.AddHostedService<TicketNotificationEmailWorker>();
 builder.Services.AddSingleton<PasswordResetQueue>();
 builder.Services.AddHostedService<PasswordResetQueue>(services => services.GetRequiredService<PasswordResetQueue>());
 builder.Services.AddScoped<ISoftwareRepository, SoftwareRepository>();
