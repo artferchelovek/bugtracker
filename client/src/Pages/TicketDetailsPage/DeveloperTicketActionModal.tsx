@@ -14,7 +14,7 @@ import {
 import { isSupportedTicketAttachment } from "../../logic/ticketAttachmentFiles.ts";
 import TicketAttachments from "../CreateTicketPage/TicketAttachments.tsx";
 import { ticketDetailsError } from "./ticketDetailsError.ts";
-import { rejectionLabels } from "./ticketActions.ts";
+import { rejectionLabels } from "../../logic/ticketActions.ts";
 import styles from "./TicketDetailsPage.module.css";
 
 const duplicateIdPattern =

@@ -62,54 +62,12 @@
 
                 }
 
-                .input {
-                    input[type="checkbox"] {
-                        appearance: none;
-                        box-sizing: border-box;
-                        display: inline-grid;
-                        place-content: center;
-                        border-radius: 5px;
-                        width: 16px;
-                        height: 16px;
-                        background-color: var(--md-sys-color-secondary-container);
-                        border: 1px solid var(--md-sys-color-secondary);
-                        vertical-align: middle;
-                        cursor: pointer;
-
-                        &:checked {
-                            background-color: var(--md-sys-color-secondary);
-                        }
-
-                        &:checked::after {
-                            content: "";
-                            width: 7px;
-                            height: 4px;
-                            border: solid var(--md-sys-color-on-secondary);
-                            border-width: 0 0 2px 2px;
-                            transform: translateY(-1px) rotate(-45deg);
-                        }
-
-                        &:focus-visible {
-                            outline: 2px solid var(--md-sys-color-primary);
-                            outline-offset: 2px;
-                        }
-
-                        @media (forced-colors: active) {
-                            appearance: auto;
-
-                            &:checked::after {
-                                content: none;
-                            }
-                        }
-                    }
-                }
-
                 .names {
                     display: flex;
                     flex-direction: column;
                     font: var(--md-sys-typescale-body-medium);
 
-                    span:last-child {
+                    > span {
                         color: var(--md-sys-color-outline);
                     }
                 }
@@ -252,9 +210,91 @@
         vertical-align: middle;
     }
 
-    td:nth-child(4),
-    td:nth-child(5) {
+    td:nth-last-child(3),
+    td:nth-last-child(2) {
         text-align: center;
+    }
+}
+
+.selectionActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    font: var(--md-sys-typescale-body-medium);
+
+    label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+    }
+
+    button[data-delete] {
+        background: var(--md-sys-color-error);
+        color: var(--md-sys-color-on-error);
+    }
+
+    button:disabled {
+        opacity: .6;
+        cursor: default;
+    }
+}
+
+.selectionActions,
+.input,
+.cardCheckbox {
+    input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--md-sys-color-primary);
+        cursor: pointer;
+    }
+}
+
+.input {
+    text-align: center;
+}
+
+.table tr[data-selected="true"],
+.table tr[data-selected="true"]:hover {
+    background: var(--md-sys-color-primary-container);
+}
+
+.deleteIssue {
+    margin-top: 4px;
+    font: var(--md-sys-typescale-body-small);
+    color: var(--md-sys-color-error);
+    overflow-wrap: anywhere;
+}
+
+dialog:has(> .deleteList) {
+    width: min(560px, calc(100% - 24px));
+    max-height: calc(100dvh - 24px);
+    overflow-wrap: anywhere;
+    font: var(--md-sys-typescale-body-medium);
+}
+
+.deleteList {
+    overflow-y: auto;
+    max-height: 48dvh;
+    display: grid;
+    gap: 8px;
+
+    h3 {
+        font: var(--md-sys-typescale-title-medium);
+    }
+
+    ul {
+        list-style: none;
+        display: grid;
+        gap: 8px;
+    }
+
+    small {
+        display: block;
+        color: var(--md-sys-color-on-surface-variant);
+        font: var(--md-sys-typescale-body-small);
     }
 }
 
@@ -385,6 +425,29 @@
         display: grid;
         gap: 8px;
         list-style: none;
+    }
+
+    .selectionActions button,
+    .selectionActions label {
+        min-height: 44px;
+    }
+
+    .selectableCard {
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr);
+        background: var(--md-sys-color-surface-container-lowest);
+        border-radius: 5px;
+
+        &:has(input:checked),
+        &:has(input:checked) .ticketCard {
+            background: var(--md-sys-color-primary-container);
+        }
+    }
+
+    .cardCheckbox {
+        display: grid;
+        place-items: center;
+        cursor: pointer;
     }
 
     .ticketCard {

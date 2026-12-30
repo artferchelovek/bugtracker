@@ -26,7 +26,7 @@ import {
 } from "../../logic/ticket.ts";
 import shell from "../CreateTicketPage/CreateTicketPage.module.css";
 import { ticketDetailsError } from "./ticketDetailsError.ts";
-import { rejectionLabels, ticketActions } from "./ticketActions.ts";
+import { rejectionLabels, ticketActions } from "../../logic/ticketActions.ts";
 import TicketEditor from "./TicketEditor.tsx";
 import TicketEvidence from "./TicketEvidence.tsx";
 import TicketDiscussion from "./TicketDiscussion.tsx";

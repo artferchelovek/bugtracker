@@ -2,11 +2,9 @@ import styles from "./TicketsPage.module.css";
 import SideMenu from "../../Components/SideMenu/SideMenu.tsx";
 import navigation from "../../Components/SideMenu/SideMenu.module.css";
 import { useAuth } from "../../logic/authContext.ts";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useSearchParams } from "react-router";
 import Header, { Search } from "../../Components/Header/Header.tsx";
 import Label from "../../Components/Label/Label.tsx";
-import TicketPriorityBadge from "../../Components/TicketPriorityBadge/TicketPriorityBadge.tsx";
-import TicketStatusBadge from "../../Components/TicketStatusBadge/TicketStatusBadge.tsx";
 import { useEffect, useState } from "react";
 import type { User } from "../../logic/auth.ts";
 import { ticket, type TicketListItem } from "../../logic/ticket.ts";
@@ -14,7 +12,6 @@ import { githubError, githubErrorCode } from "../../logic/github.ts";
 import {
   defaultTicketStatus,
   loadTicketView,
-  ticketHref,
   ticketListCsv,
   type TicketView,
 } from "./ticketList.ts";
@@ -27,7 +24,7 @@ import {
 import TicketFilterBar from "./TicketFilterBar.tsx";
 import { readTicketFilters, saveTicketFilters } from "./ticketFilterStorage.ts";
 import TicketOverview from "./TicketOverview.tsx";
-import TicketCards from "./TicketCards.tsx";
+import TicketResults from "./TicketResults.tsx";
 import Button from "../../Components/Button/Button.tsx";
 import Modal from "../../Components/Modal/Modal.tsx";
 
@@ -73,7 +70,6 @@ function TicketWorkspace({
   projectId: string | null;
   storageKey: string;
 }) {
-  const navigate = useNavigate();
   const [query, setQuery] = useSearchParams();
   const userId = user.id;
   const isDeveloper = user.role === "Developer";
@@ -99,6 +95,7 @@ function TicketWorkspace({
     incomplete: boolean;
   }>();
   const [result, setResult] = useState<TicketResult>();
+  const [referenceRevision, setReferenceRevision] = useState(0);
   const defaultStatus = defaultTicketStatus(view);
   const fixedStatus = view === "review" || view === "rejected";
   const status = fixedStatus
@@ -156,7 +153,7 @@ function TicketWorkspace({
     });
 
     return () => controller.abort();
-  }, [projectId, userId, isDeveloper]);
+  }, [projectId, userId, isDeveloper, referenceRevision]);
 
   useEffect(() => {
     if (!userId || !projectId) return;
@@ -221,6 +218,18 @@ function TicketWorkspace({
     if (fixedStatus && filterDraft.status !== defaultStatus) writeView("all");
     setFilters(filterDraft);
     setFilterDraft(undefined);
+  }
+
+  function removeRows(removed: ReadonlySet<string>) {
+    setResult((current) =>
+      current?.key === requestKey && "tickets" in current
+        ? {
+            ...current,
+            tickets: current.tickets.filter((row) => !removed.has(row.id)),
+          }
+        : current,
+    );
+    setReferenceRevision((revision) => revision + 1);
   }
 
   function exportTickets() {
@@ -398,84 +407,14 @@ function TicketWorkspace({
                   )}
                 </div>
               )}
-              {tickets?.length === 0 && <p role="status">Тикеты не найдены.</p>}
-
-              <div className={styles.tableScroll}>
-                <table className={styles.table}>
-                  <colgroup>
-                    <col className={styles.selectionColumn} />
-                    <col className={styles.summaryColumn} />
-                    <col className={styles.componentColumn} />
-                    <col className={styles.priorityColumn} />
-                    <col className={styles.statusColumn} />
-                    <col />
-                  </colgroup>
-                  <tbody>
-                    {tickets?.map((ticket) => (
-                      <tr
-                        key={ticket.id}
-                        onClick={(event) => {
-                          if (
-                            event.target instanceof Element &&
-                            event.target.closest("a, input")
-                          )
-                            return;
-                          navigate(ticketHref(ticket), {
-                            state: { ticketView: view },
-                          });
-                        }}
-                      >
-                        <td className={styles.input}>
-                          <input
-                            type="checkbox"
-                            aria-label={`Выбрать тикет «${ticket.title}»`}
-                          />
-                        </td>
-                        <td>
-                          <div className={styles.names}>
-                            <Link
-                              to={ticketHref(ticket)}
-                              state={{ ticketView: view }}
-                            >
-                              {`${ticket.title.slice(0, 50)}${ticket.title.length > 50 ? ".." : ""}`}
-                            </Link>
-                            <span>
-                              {`${ticket.steps_to_reproduce
-                                .replace(/\r?\n/g, " → ")
-                                .slice(
-                                  0,
-                                  50,
-                                )}${ticket.steps_to_reproduce.length > 50 ? ".." : ""}`}
-                            </span>
-                          </div>
-                        </td>
-                        <td className={styles.componentName}>
-                          <div>{ticket.component_name}</div>
-                        </td>
-                        <td>
-                          <TicketPriorityBadge priority={ticket.priority} />
-                        </td>
-                        <td>
-                          <TicketStatusBadge status={ticket.status} />
-                        </td>
-                        <td className={styles.asigneeName}>
-                          {ticket.assignee_name ? (
-                            <span>
-                              {ticket.assignee_name
-                                .trim()
-                                .replace(/^(\S+)\s+(\S).*$/u, "$1 $2.")}
-                            </span>
-                          ) : (
-                            ""
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {!!tickets?.length && (
-                <TicketCards tickets={tickets} view={view} />
+              {tickets && (
+                <TicketResults
+                  key={requestKey}
+                  tickets={tickets}
+                  user={user}
+                  view={view}
+                  onRemoved={removeRows}
+                />
               )}
             </div>
           </div>

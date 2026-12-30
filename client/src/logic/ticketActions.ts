@@ -1,8 +1,5 @@
-import type { User } from "../../logic/auth.ts";
-import type {
-  TicketDetails,
-  TicketRejectionReason,
-} from "../../logic/ticket.ts";
+import type { User } from "./auth.ts";
+import type { TicketListItem, TicketRejectionReason } from "./ticket.ts";
 
 export const rejectionLabels: Record<TicketRejectionReason, string> = {
   NOT_A_BUG: "Не баг",
@@ -11,7 +8,10 @@ export const rejectionLabels: Record<TicketRejectionReason, string> = {
   OUT_OF_SCOPE: "Вне рамок проекта",
 };
 
-export function ticketActions(user: User, details?: TicketDetails) {
+export function ticketActions(
+  user: User,
+  details?: Pick<TicketListItem, "status" | "reporter_id" | "assignee_id">,
+) {
   const status = details?.status;
   const tester = user.role === "Tester" && user.is_active;
   const developer = user.role === "Developer" && user.is_active;
