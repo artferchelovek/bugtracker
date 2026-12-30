@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Link,
   Navigate,
@@ -174,6 +174,7 @@ function TicketContent({
   const [githubAccessRequired, setGithubAccessRequired] = useState(false);
   const [publishError, setPublishError] = useState("");
   const [editing, setEditing] = useState(false);
+  const menuRef = useRef<HTMLDetailsElement>(null);
   const [publishing, setPublishing] = useState(false);
   const [taking, setTaking] = useState(false);
   const [confirmTake, setConfirmTake] = useState(false);
@@ -185,6 +186,26 @@ function TicketContent({
   const [deleteError, setDeleteError] = useState("");
   const [metadataExpanded, setMetadataExpanded] = useState(false);
   const [evidenceExpanded, setEvidenceExpanded] = useState(false);
+
+  useEffect(() => {
+    function closeOutside(event: Event) {
+      const menu = menuRef.current;
+      if (
+        menu?.open &&
+        event.target instanceof Node &&
+        !menu.contains(event.target)
+      ) {
+        menu.open = false;
+      }
+    }
+
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+    };
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -367,11 +388,8 @@ function TicketContent({
                 )}
                 {actions.edit && (
                   <details
+                    ref={menuRef}
                     className={styles.ticketMenu}
-                    onBlur={(event) => {
-                      if (!event.currentTarget.contains(event.relatedTarget))
-                        event.currentTarget.open = false;
-                    }}
                     onKeyDown={(event) => {
                       if (event.key === "Escape" && event.currentTarget.open) {
                         event.preventDefault();
@@ -409,8 +427,8 @@ function TicketContent({
                         <button
                           type="button"
                           disabled={publishing}
-                          onClick={(event) => {
-                            const menu = event.currentTarget.closest("details");
+                          onClick={() => {
+                            const menu = menuRef.current;
                             if (menu) {
                               menu.open = false;
                               menu.querySelector("summary")?.focus();
