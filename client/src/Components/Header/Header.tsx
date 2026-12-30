@@ -7,6 +7,7 @@ import { type Project, project } from "../../logic/project.ts";
 import Modal from "../Modal/Modal.tsx";
 import Button from "../Button/Button.tsx";
 import CreateProjectForm from "./CreateProjectForm.tsx";
+import Notifications from "./Notifications.tsx";
 
 interface WorkspaceHeaderProps {
   showWorkspace?: true;
@@ -361,26 +362,20 @@ export default function Header(props: HeaderProps) {
       )}
 
       {user && (
-        <Link className={styles.profile} to="/profile" aria-label="Мой профиль">
-          <span className="material-symbols-outlined" aria-hidden="true">
-            account_circle
-          </span>
-          <div className={styles.profileInfo}>
-            <p className={styles.name}>{user.full_name}</p>
-            <p className={styles.role}>{roleLabels[user.role] ?? user.role}</p>
-          </div>
-        </Link>
-      )}
-      {user && (
-        <Link
-          className={styles.mobileProfile}
-          to="/profile"
-          aria-label="Мой профиль"
-        >
-          <span className="material-symbols-outlined" aria-hidden="true">
-            account_circle
-          </span>
-        </Link>
+        <div className={styles.userActions}>
+          {(user.role === "Tester" || user.role === "Developer") && (
+            <Notifications key={user.id} />
+          )}
+          <Link className={styles.profile} to="/profile" aria-label="Мой профиль">
+            <span className="material-symbols-outlined" aria-hidden="true">
+              account_circle
+            </span>
+            <div className={styles.profileInfo}>
+              <p className={styles.name}>{user.full_name}</p>
+              <p className={styles.role}>{roleLabels[user.role] ?? user.role}</p>
+            </div>
+          </Link>
+        </div>
       )}
       {user && isModalOpen && (
         <AddProjectList
