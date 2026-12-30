@@ -76,6 +76,15 @@ export default function TicketEditor({
     event.preventDefault();
     if (saving || !options) return;
 
+    const steps = values.steps
+      .map((step) => step.trim())
+      .filter(Boolean)
+      .join("\n");
+    if (details.status !== "DRAFT" && (!values.description.trim() || !steps)) {
+      setError("Заполните описание проблемы и шаги воспроизведения.");
+      return;
+    }
+
     setSaving(true);
     setError("");
     try {
@@ -88,11 +97,7 @@ export default function TicketEditor({
         await ticket.update(projectId, details.id, {
           title: values.title.trim(),
           description: values.description.trim() || null,
-          steps_to_reproduce:
-            values.steps
-              .map((step) => step.trim())
-              .filter(Boolean)
-              .join("\n") || null,
+          steps_to_reproduce: steps || null,
           component_id: values.componentId,
           environment_id: values.environmentId,
           found_in_release_id: values.releaseId,

@@ -225,15 +225,6 @@
     color: var(--md-sys-color-outline);
 }
 
-.assignee {
-    display: grid;
-    gap: 5px;
-
-    > button {
-        width: 100%;
-    }
-}
-
 dialog:has(> .developerForm) {
     width: min(520px, calc(100% - 24px));
 }
@@ -539,7 +530,6 @@ dialog:has(> .rejectionForm) {
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
     }
 
-    .assignee button,
     .file,
     .logButton {
         min-height: 44px;
