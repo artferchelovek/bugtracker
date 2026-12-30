@@ -8,24 +8,27 @@ import {
   githubUrl,
 } from "../../../logic/github.ts";
 import MobileDisclosure from "../../../Components/MobileDisclosure/MobileDisclosure.tsx";
-import { project, type ProjectDetails } from "../../../logic/project.ts";
+import type { User } from "../../../logic/auth.ts";
+import {
+  project,
+  type ProjectDetails,
+  type ProjectSection,
+} from "../../../logic/project.ts";
 import AddDevelopersModal from "./AddDevelopersModal.tsx";
 import ProjectCards from "./ProjectCards.tsx";
 import ProjectDirectory from "./ProjectDirectory.tsx";
 import ProjectItemAddButton from "./ProjectItemAddButton.tsx";
-import {
-  projectSections,
-  sectionOrder,
-  type ProjectSection,
-} from "./projectSections.ts";
+import { projectSections, sectionOrder } from "./projectSections.ts";
 import styles from "./TesterPage.module.css";
 
 export default function TesterPage({
   projectId,
   userId,
+  role,
 }: {
   projectId: string | null;
   userId: string;
+  role: User["role"];
 }) {
   const [params] = useSearchParams();
   const section = sectionOrder.find((item) => item === params.get("section"));
@@ -97,6 +100,7 @@ export default function TesterPage({
 
   const details = selectedProject;
   const canEdit = userId === details.owner_id;
+  const canDelete = canEdit && role === "Tester";
   const repository = details.github_repository;
   const repositoryUrl = repository && githubUrl(repository.html_url);
 
@@ -107,6 +111,18 @@ export default function TesterPage({
     setSelectedProject((current) =>
       current?.id === details.id
         ? { ...current, [key]: [...current[key], entry] }
+        : current,
+    );
+  }
+
+  async function deleteItem(section: ProjectSection, itemId: string) {
+    await project.deleteItem(details.id, section, itemId);
+    setSelectedProject((current) =>
+      current?.id === details.id
+        ? {
+            ...current,
+            [section]: current[section].filter((entry) => entry.id !== itemId),
+          }
         : current,
     );
   }
@@ -151,6 +167,7 @@ export default function TesterPage({
           section={section}
           entries={details[section]}
           actions={renderAdd(section)}
+          onDelete={canDelete ? deleteItem : undefined}
         />
       ) : (
         <div className={styles.columns}>
@@ -161,6 +178,7 @@ export default function TesterPage({
                 section={view}
                 entries={details[view]}
                 actions={renderAdd(view)}
+                canDelete={canDelete}
               />
             ))}
           </div>

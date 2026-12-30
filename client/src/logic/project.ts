@@ -45,7 +45,12 @@ export interface ProjectDetails extends ProjectBase {
   developers: ProjectDetailsDeveloper[];
 }
 
-export type ProjectDeveloper = Pick<User, "id" | "full_name">;
+export type ProjectSection = keyof Pick<
+  ProjectDetails,
+  "developers" | "components" | "environments" | "releases"
+>;
+
+export type ProjectDeveloper = Pick<User, "id" | "full_name" | "email">;
 
 export const project = {
   addToMyList: async (id: string) => {
@@ -100,6 +105,14 @@ export const project = {
       { version_tag: versionTag },
     );
     return response.data;
+  },
+
+  deleteItem: async (
+    projectId: string,
+    section: ProjectSection,
+    itemId: string,
+  ) => {
+    await api.delete(`/software/${projectId}/${section}/${itemId}`);
   },
 
   getMyProjects: async () => {

@@ -14,14 +14,8 @@ import {
 import { isSupportedTicketAttachment } from "../../logic/ticketAttachmentFiles.ts";
 import TicketAttachments from "../CreateTicketPage/TicketAttachments.tsx";
 import { ticketDetailsError } from "./ticketDetailsError.ts";
+import { rejectionLabels } from "../../logic/ticketActions.ts";
 import styles from "./TicketDetailsPage.module.css";
-
-const reasons: Record<TicketRejectionReason, string> = {
-  NOT_A_BUG: "Не баг",
-  CANNOT_REPRODUCE: "Баг не воспроизводится",
-  DUPLICATE: "Дубликат",
-  OUT_OF_SCOPE: "Вне рамок проекта",
-};
 
 const duplicateIdPattern =
   /(?:^|\/)([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})\/?(?:[?#].*)?$/i;
@@ -287,7 +281,7 @@ export default function DeveloperTicketActionModal({
                   required
                   autoFocus
                 >
-                  {Object.entries(reasons).map(([value, name]) => (
+                  {Object.entries(rejectionLabels).map(([value, name]) => (
                     <option key={value} value={value}>
                       {name}
                     </option>

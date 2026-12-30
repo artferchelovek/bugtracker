@@ -1,0 +1,117 @@
+.container {
+    position: relative;
+    flex: none;
+}
+
+.toggle {
+    display: grid;
+    place-items: center;
+    position: relative;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--md-sys-color-on-surface);
+    cursor: pointer;
+
+    &:hover,
+    &[aria-expanded="true"] {
+        background: var(--md-sys-color-secondary-container);
+    }
+}
+
+.badge,
+.dot {
+    border-radius: 10px;
+    background: var(--md-sys-color-primary);
+}
+
+.badge {
+    position: absolute;
+    inset: 2px 0 auto auto;
+    min-width: 8px;
+    min-height: 8px;
+    color: var(--md-sys-color-on-primary);
+    font: var(--md-sys-typescale-label-small);
+
+    &:not(:empty) {
+        padding-inline: 5px;
+    }
+}
+
+.panel {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 6px);
+    right: 0;
+    width: min(390px, 100vw - 32px);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: 10px;
+    background: var(--md-sys-color-surface-container-lowest);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 14%);
+
+    h2 {
+        padding: 14px 16px 8px;
+        font: var(--md-sys-typescale-title-large);
+    }
+}
+
+.inbox {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    max-height: min(60dvh, 480px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px;
+    font: var(--md-sys-typescale-body-medium);
+
+    p {
+        padding: 10px;
+        color: var(--md-sys-color-on-surface-variant);
+    }
+
+    p[role="alert"] {
+        color: var(--md-sys-color-error);
+    }
+
+    > button {
+        justify-self: center;
+        margin-block: 6px;
+    }
+}
+
+.item {
+    display: grid;
+    gap: 4px;
+    padding: 10px;
+    border-radius: 5px;
+    color: var(--md-sys-color-on-surface);
+    overflow-wrap: anywhere;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+        background: var(--md-sys-color-surface-container);
+    }
+}
+
+.event,
+.details {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font: var(--md-sys-typescale-body-small);
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.dot {
+    width: 8px;
+    height: 8px;
+}
+
+.details {
+    justify-content: space-between;
+    flex-wrap: wrap;
+}

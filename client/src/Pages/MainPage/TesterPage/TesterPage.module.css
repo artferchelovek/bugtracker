@@ -115,7 +115,8 @@
 }
 
 .person {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     gap: 10px;
     min-width: 0;
@@ -125,7 +126,6 @@
     overflow-wrap: anywhere;
 
     > span {
-        flex: none;
         font-size: 32px;
         font-variation-settings: 'FILL' 1;
     }
@@ -134,12 +134,14 @@
         font: var(--md-sys-typescale-body-large);
         font-weight: var(--md-ref-typeface-weight-bold);
     }
+}
 
-    small {
-        display: block;
-        color: var(--md-sys-color-on-surface-variant);
-        font: var(--md-sys-typescale-body-small);
-    }
+.person small,
+.developerChoices small,
+.deleteConfirmation small {
+    display: block;
+    color: var(--md-sys-color-on-surface-variant);
+    font: var(--md-sys-typescale-body-small);
 }
 
 .tags {
@@ -199,7 +201,12 @@
 
 .entryList {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 5px;
+}
+
+.directoryEntries {
+    container-type: inline-size;
 }
 
 .directoryEntries :is(.component, .environment),
@@ -213,9 +220,57 @@
 
 .release {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
+    overflow-wrap: anywhere;
+}
+
+.directoryEntries :is(.component, .environment) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.directoryEntries .entryTitle {
+    flex: 1 1 10rem;
+    min-width: 0;
+}
+
+.directoryEntries .person:has(.deleteItem) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+@container (max-width: 26rem) {
+    .directoryEntries .person:has(.deleteItem) {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .person .deleteItem {
+        grid-column: 2;
+    }
+}
+
+.deleteItem {
+    margin-inline-start: auto;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--md-sys-color-error);
+    font: var(--md-sys-typescale-label-large);
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+        background: var(--md-sys-color-error-container);
+        color: var(--md-sys-color-on-error-container);
+    }
+}
+
+.deleteConfirmation {
+    font: var(--md-sys-typescale-body-large);
     overflow-wrap: anywhere;
 }
 
@@ -303,6 +358,7 @@
 
 .developerChoices {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 4px;
     min-width: 0;
     max-height: 45vh;
@@ -325,6 +381,7 @@
     }
 
     input {
+        flex-shrink: 0;
         accent-color: var(--md-sys-color-primary);
     }
 }

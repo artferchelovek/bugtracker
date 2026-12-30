@@ -12,6 +12,15 @@ import TicketAttachments from "../CreateTicketPage/TicketAttachments.tsx";
 import { ticketDetailsError } from "./ticketDetailsError.ts";
 import styles from "./TicketDetailsPage.module.css";
 
+const titles = {
+  accept: "Принять исправления",
+  return: "Вернуть на доработку",
+  acceptRejection: "Принять отклонение",
+  reopen: "Переоткрыть тикет",
+};
+
+export type TesterTicketAction = keyof typeof titles;
+
 export default function TesterTicketActionModal({
   action,
   details,
@@ -19,15 +28,16 @@ export default function TesterTicketActionModal({
   onUpdated,
   onClose,
 }: {
-  action: "accept" | "return";
+  action: TesterTicketAction;
   details: TicketDetails;
   onAttachmentsAdded: (attachments: TicketAttachment[]) => void;
   onUpdated: (updated: TicketDetails) => void;
   onClose: () => void;
 }) {
-  const accepting = action === "accept";
+  const acceptingFix = action === "accept";
+  const needsReason = action === "return" || action === "reopen";
   const { software_id: projectId, id: ticketId } = details;
-  const title = accepting ? "Принять исправления" : "Вернуть на доработку";
+  const title = titles[action];
   const [releases, setReleases] = useState<TicketOptions["releases"]>();
   const [releaseError, setReleaseError] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -38,7 +48,7 @@ export default function TesterTicketActionModal({
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!accepting) return;
+    if (!acceptingFix) return;
     const controller = new AbortController();
     ticket
       .getOptions(projectId, controller.signal)
@@ -50,7 +60,7 @@ export default function TesterTicketActionModal({
           setReleaseError("Не удалось загрузить список релизов.");
       });
     return () => controller.abort();
-  }, [accepting, projectId, loadAttempt]);
+  }, [acceptingFix, projectId, loadAttempt]);
 
   function addFiles(list: FileList | null) {
     if (!list || saving) return;
@@ -73,10 +83,14 @@ export default function TesterTicketActionModal({
     const fields = new FormData(event.currentTarget);
     const releaseId = String(fields.get("release") ?? "");
     const reason = String(fields.get("reason") ?? "").trim();
-    if (accepting ? !releases?.some(({ id }) => id === releaseId) : !reason) {
+    if (acceptingFix && !releases?.some(({ id }) => id === releaseId)) {
+      setError("Выберите релиз исправления.");
+      return;
+    }
+    if (needsReason && !reason) {
       setError(
-        accepting
-          ? "Выберите релиз исправления."
+        action === "reopen"
+          ? "Укажите причину переоткрытия."
           : "Опишите, что нужно доработать.",
       );
       return;
@@ -85,7 +99,7 @@ export default function TesterTicketActionModal({
     setSaving(true);
     setError("");
     try {
-      if (!accepting && files.length) {
+      if (action === "return" && files.length) {
         try {
           const attachments = await ticket.attach(projectId, ticketId, files);
           setFiles([]);
@@ -97,19 +111,22 @@ export default function TesterTicketActionModal({
         }
       }
 
-      const updated = accepting
-        ? await ticket.acceptFix(projectId, ticketId, releaseId)
-        : await ticket.returnForRework(projectId, ticketId, reason);
-      onUpdated(updated);
+      switch (action) {
+        case "accept":
+          onUpdated(await ticket.acceptFix(projectId, ticketId, releaseId));
+          break;
+        case "return":
+          onUpdated(await ticket.returnForRework(projectId, ticketId, reason));
+          break;
+        case "acceptRejection":
+          onUpdated(await ticket.acceptRejection(projectId, ticketId));
+          break;
+        case "reopen":
+          onUpdated(await ticket.reopen(projectId, ticketId, reason));
+          break;
+      }
     } catch (error) {
-      setError(
-        ticketDetailsError(
-          error,
-          accepting
-            ? "Не удалось принять исправления."
-            : "Не удалось вернуть тикет на доработку.",
-        ),
-      );
+      setError(ticketDetailsError(error, "Не удалось изменить статус тикета."));
     } finally {
       setSaving(false);
     }
@@ -125,11 +142,11 @@ export default function TesterTicketActionModal({
       }}
     >
       <form
-        className={`${styles.developerForm}${accepting ? "" : ` ${styles.rejectionForm}`}`}
+        className={`${styles.developerForm}${action === "return" ? ` ${styles.rejectionForm}` : ""}`}
         onSubmit={submit}
       >
         <fieldset disabled={saving}>
-          {accepting ? (
+          {acceptingFix && (
             <>
               <label>
                 Релиз исправления
@@ -170,30 +187,40 @@ export default function TesterTicketActionModal({
                 <p role="status">В проекте пока нет релизов.</p>
               )}
             </>
-          ) : (
-            <>
-              <label>
-                Причина возврата
-                <textarea
-                  name="reason"
-                  placeholder="Что нужно доработать? Укажите шаги проверки."
-                  rows={3}
-                  required
-                  autoFocus
-                />
-              </label>
-              <TicketAttachments
-                files={files}
-                fileError={fileError}
-                onAddFiles={addFiles}
-                onRemoveFile={(index) => {
-                  setFiles((current) =>
-                    current.filter((_, position) => position !== index),
-                  );
-                  setFileError("");
-                }}
+          )}
+          {action === "acceptRejection" && (
+            <p>Тикет «{details.title}» будет закрыт.</p>
+          )}
+          {needsReason && (
+            <label>
+              {action === "reopen"
+                ? "Причина переоткрытия"
+                : "Причина возврата"}
+              <textarea
+                name="reason"
+                placeholder={
+                  action === "reopen"
+                    ? "Почему тикет нужно открыть снова?"
+                    : "Что нужно доработать? Укажите шаги проверки."
+                }
+                rows={3}
+                required
+                autoFocus
               />
-            </>
+            </label>
+          )}
+          {action === "return" && (
+            <TicketAttachments
+              files={files}
+              fileError={fileError}
+              onAddFiles={addFiles}
+              onRemoveFile={(index) => {
+                setFiles((current) =>
+                  current.filter((_, position) => position !== index),
+                );
+                setFileError("");
+              }}
+            />
           )}
         </fieldset>
         {uploadedFiles && (
@@ -209,7 +236,7 @@ export default function TesterTicketActionModal({
         <div className={styles.actions}>
           <Button
             type="submit"
-            disabled={saving || (accepting && !releases?.length)}
+            disabled={saving || (acceptingFix && !releases?.length)}
           >
             {saving ? "Сохранение…" : title}
           </Button>

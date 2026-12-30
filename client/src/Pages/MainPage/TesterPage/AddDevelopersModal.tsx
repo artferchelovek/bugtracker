@@ -43,8 +43,10 @@ export default function AddDevelopersModal({
   const existingIds = new Set(selectedProject.developers.map(({ id }) => id));
   const query = search.trim().toLocaleLowerCase();
   const matches = (developers ?? []).filter(
-    ({ id, full_name }) =>
-      !existingIds.has(id) && full_name.toLocaleLowerCase().includes(query),
+    ({ id, full_name, email }) =>
+      !existingIds.has(id) &&
+      (full_name.toLocaleLowerCase().includes(query) ||
+        email?.toLocaleLowerCase().includes(query)),
   );
 
   async function addDevelopers() {
@@ -83,8 +85,8 @@ export default function AddDevelopersModal({
       <input
         className={styles.developerSearch}
         type="search"
-        aria-label="Поиск разработчиков по имени"
-        placeholder="Поиск по имени"
+        aria-label="Поиск разработчиков по имени или email"
+        placeholder="Поиск по имени или email"
         value={search}
         onChange={(event) => setSearch(event.target.value)}
         autoFocus
@@ -106,7 +108,7 @@ export default function AddDevelopersModal({
         >
           {matches
             .slice(0, VISIBLE_DEVELOPER_LIMIT)
-            .map(({ id, full_name }) => (
+            .map(({ id, full_name, email }) => (
               <label key={id}>
                 <input
                   type="checkbox"
@@ -120,7 +122,10 @@ export default function AddDevelopersModal({
                     );
                   }}
                 />
-                {full_name}
+                <span>
+                  {full_name}
+                  {email && <small>{email}</small>}
+                </span>
               </label>
             ))}
         </fieldset>

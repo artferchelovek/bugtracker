@@ -1,5 +1,11 @@
-import { useEffect, useState } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "react-router";
 import Button from "../../Components/Button/Button.tsx";
 import Header from "../../Components/Header/Header.tsx";
 import Modal from "../../Components/Modal/Modal.tsx";
@@ -20,11 +26,14 @@ import {
 } from "../../logic/ticket.ts";
 import shell from "../CreateTicketPage/CreateTicketPage.module.css";
 import { ticketDetailsError } from "./ticketDetailsError.ts";
+import { rejectionLabels, ticketActions } from "../../logic/ticketActions.ts";
 import TicketEditor from "./TicketEditor.tsx";
 import TicketEvidence from "./TicketEvidence.tsx";
 import TicketDiscussion from "./TicketDiscussion.tsx";
 import DeveloperTicketActionModal from "./DeveloperTicketActionModal.tsx";
-import TesterTicketActionModal from "./TesterTicketActionModal.tsx";
+import TesterTicketActionModal, {
+  type TesterTicketAction,
+} from "./TesterTicketActionModal.tsx";
 import styles from "./TicketDetailsPage.module.css";
 
 const dateTime = new Intl.DateTimeFormat("ru", {
@@ -154,21 +163,49 @@ function TicketContent({
   user: User;
 }) {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const view = state?.ticketView;
+  const listPath =
+    typeof view === "string" && view !== "all"
+      ? `/tickets?view=${encodeURIComponent(view)}`
+      : "/tickets";
   const [details, setDetails] = useState<TicketDetails>();
   const [loadError, setLoadError] = useState("");
   const [githubAccessRequired, setGithubAccessRequired] = useState(false);
   const [publishError, setPublishError] = useState("");
   const [editing, setEditing] = useState(false);
+  const menuRef = useRef<HTMLDetailsElement>(null);
   const [publishing, setPublishing] = useState(false);
   const [taking, setTaking] = useState(false);
+  const [confirmTake, setConfirmTake] = useState(false);
   const [takeError, setTakeError] = useState("");
   const [developerAction, setDeveloperAction] = useState<"review" | "reject">();
-  const [testerAction, setTesterAction] = useState<"accept" | "return">();
+  const [testerAction, setTesterAction] = useState<TesterTicketAction>();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
-  const [metadataExpanded, setMetadataExpanded] = useState<boolean>();
+  const [metadataExpanded, setMetadataExpanded] = useState(false);
   const [evidenceExpanded, setEvidenceExpanded] = useState(false);
+
+  useEffect(() => {
+    function closeOutside(event: Event) {
+      const menu = menuRef.current;
+      if (
+        menu?.open &&
+        event.target instanceof Node &&
+        !menu.contains(event.target)
+      ) {
+        menu.open = false;
+      }
+    }
+
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+    };
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -212,6 +249,7 @@ function TicketContent({
     try {
       const updated = await ticket.takeInWork(projectId, ticketId);
       applyUpdate(updated);
+      setConfirmTake(false);
     } catch (error) {
       setTakeError(
         ticketDetailsError(error, "Не удалось взять тикет в работу."),
@@ -227,7 +265,7 @@ function TicketContent({
     setDeleteError("");
     try {
       await ticket.remove(projectId, ticketId);
-      navigate("/tickets", { replace: true });
+      navigate(listPath, { replace: true });
     } catch (error) {
       setDeleteError(ticketDetailsError(error, "Не удалось удалить тикет."));
     } finally {
@@ -252,26 +290,14 @@ function TicketContent({
     );
   }
 
-  const canEdit =
-    user.role === "Tester" &&
-    details &&
-    details.status !== "CLOSED" &&
-    (details.status !== "DRAFT" || details.reporter_id === user.id);
-  const canDelete = canEdit && details.status !== "IN_PROGRESS";
-  const isDeveloper = user.role === "Developer";
-  const isOwnTicket = details?.assignee_id === user.id;
-  const canTake =
-    isDeveloper &&
-    (details?.status === "OPEN" || details?.status === "REOPENED") &&
-    (!details.assignee_id || (details.status === "OPEN" && isOwnTicket));
-  const canSubmitOrReject =
-    isDeveloper &&
-    details?.status === "IN_PROGRESS" &&
-    (!details.assignee_id || isOwnTicket);
-  const canReturn =
-    isDeveloper &&
-    isOwnTicket &&
-    (details?.status === "READY_FOR_TEST" || details?.status === "REOPENED");
+  const actions = ticketActions(user, details);
+  const reassign =
+    actions.take && !!details?.assignee_id && details.assignee_id !== user.id;
+  const incompleteDraft =
+    actions.publish &&
+    (!details?.title.trim() ||
+      !details.description.trim() ||
+      !details.steps_to_reproduce.trim());
   const steps =
     details?.steps_to_reproduce.split(/\r?\n/).filter((line) => line.trim()) ??
     [];
@@ -280,7 +306,7 @@ function TicketContent({
 
   return (
     <main className={styles.main}>
-      <Link to="/tickets" className={styles.back}>
+      <Link to={listPath} className={styles.back}>
         <span className="material-symbols-outlined" aria-hidden="true">
           arrow_back
         </span>
@@ -324,9 +350,9 @@ function TicketContent({
                 </a>
               )}
             </div>
-            {canEdit && !editing && (
+            {!editing && (actions.edit || actions.reopen) && (
               <div className={styles.actions}>
-                {details.status === "READY_FOR_TEST" && (
+                {actions.verify && (
                   <>
                     <Button onClick={() => setTesterAction("accept")}>
                       Принять исправления
@@ -339,96 +365,163 @@ function TicketContent({
                     </Button>
                   </>
                 )}
-                {details.status === "DRAFT" && (
-                  <Button onClick={() => void publish()} disabled={publishing}>
+                {actions.acceptRejection && (
+                  <Button onClick={() => setTesterAction("acceptRejection")}>
+                    Принять отклонение
+                  </Button>
+                )}
+                {actions.reopen && (
+                  <Button
+                    variant={actions.acceptRejection ? "secondary" : "primary"}
+                    onClick={() => setTesterAction("reopen")}
+                  >
+                    Переоткрыть тикет
+                  </Button>
+                )}
+                {actions.publish && (
+                  <Button
+                    onClick={() => void publish()}
+                    disabled={publishing || incompleteDraft}
+                  >
                     {publishing ? "Публикация…" : "Опубликовать тикет"}
                   </Button>
                 )}
-                <details
-                  className={styles.ticketMenu}
-                  onBlur={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget))
-                      event.currentTarget.open = false;
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape" && event.currentTarget.open) {
-                      event.preventDefault();
-                      event.currentTarget.open = false;
-                      event.currentTarget.querySelector("summary")?.focus();
-                    }
-                  }}
-                >
-                  <summary aria-label="Действия с тикетом">
-                    <span
-                      className="material-symbols-outlined"
-                      aria-hidden="true"
-                    >
-                      more_vert
-                    </span>
-                  </summary>
-                  <div className={styles.ticketMenuOptions}>
-                    <button
-                      type="button"
-                      disabled={publishing}
-                      onClick={() => {
-                        setPublishError("");
-                        setEditing(true);
-                      }}
-                    >
+                {actions.edit && (
+                  <details
+                    ref={menuRef}
+                    className={styles.ticketMenu}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape" && event.currentTarget.open) {
+                        event.preventDefault();
+                        event.currentTarget.open = false;
+                        event.currentTarget.querySelector("summary")?.focus();
+                      }
+                    }}
+                  >
+                    <summary aria-label="Действия с тикетом">
                       <span
                         className="material-symbols-outlined"
                         aria-hidden="true"
                       >
-                        edit
+                        more_vert
                       </span>
-                      Редактировать
-                    </button>
-                    {canDelete && (
+                    </summary>
+                    <div className={styles.ticketMenuOptions}>
                       <button
                         type="button"
                         disabled={publishing}
-                        onClick={(event) => {
-                          const menu = event.currentTarget.closest("details");
-                          if (menu) {
-                            menu.open = false;
-                            menu.querySelector("summary")?.focus();
-                          }
-                          setDeleteError("");
-                          setConfirmDelete(true);
+                        onClick={() => {
+                          setPublishError("");
+                          setEditing(true);
                         }}
                       >
                         <span
                           className="material-symbols-outlined"
                           aria-hidden="true"
                         >
-                          delete
+                          edit
                         </span>
-                        Удалить
+                        Редактировать
                       </button>
-                    )}
-                  </div>
-                </details>
+                      {actions.delete && (
+                        <button
+                          type="button"
+                          disabled={publishing}
+                          onClick={() => {
+                            const menu = menuRef.current;
+                            if (menu) {
+                              menu.open = false;
+                              menu.querySelector("summary")?.focus();
+                            }
+                            setDeleteError("");
+                            setConfirmDelete(true);
+                          }}
+                        >
+                          <span
+                            className="material-symbols-outlined"
+                            aria-hidden="true"
+                          >
+                            delete
+                          </span>
+                          Удалить
+                        </button>
+                      )}
+                    </div>
+                  </details>
+                )}
               </div>
             )}
-            {canSubmitOrReject && (
+            {(actions.take ||
+              actions.submitFix ||
+              actions.reject ||
+              actions.returnToWork) && (
               <div className={styles.actions}>
-                <Button onClick={() => setDeveloperAction("review")}>
-                  Отправить на проверку
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => setDeveloperAction("reject")}
-                >
-                  Отклонить
-                </Button>
+                {actions.take && (
+                  <Button
+                    disabled={taking}
+                    onClick={() => {
+                      if (reassign) {
+                        setTakeError("");
+                        setConfirmTake(true);
+                      } else {
+                        void takeInWork();
+                      }
+                    }}
+                  >
+                    {taking
+                      ? "Переводим в работу…"
+                      : reassign
+                        ? "Переназначить на себя"
+                        : "Взять в работу"}
+                  </Button>
+                )}
+                {actions.submitFix && (
+                  <Button onClick={() => setDeveloperAction("review")}>
+                    Отправить на проверку
+                  </Button>
+                )}
+                {actions.reject && (
+                  <Button
+                    disabled={taking}
+                    variant="secondary"
+                    onClick={() => setDeveloperAction("reject")}
+                  >
+                    Отклонить
+                  </Button>
+                )}
+                {actions.returnToWork && (
+                  <Button onClick={() => void takeInWork()} disabled={taking}>
+                    {taking ? "Возвращаем…" : "Вернуть в работу"}
+                  </Button>
+                )}
               </div>
-            )}
-            {canReturn && (
-              <Button onClick={() => void takeInWork()} disabled={taking}>
-                {taking ? "Возвращаем…" : "Вернуть в работу"}
-              </Button>
             )}
           </header>
+          {incompleteDraft && !editing && (
+            <p className={styles.muted}>
+              Для публикации заполните название, описание и шаги воспроизведения
+              в редакторе тикета.
+            </p>
+          )}
+          {details.rejection_reason && (
+            <section className={styles.card}>
+              <h2>Причина отклонения</h2>
+              <p>{rejectionLabels[details.rejection_reason]}</p>
+              {details.status_reason_text && (
+                <p className={styles.readout}>{details.status_reason_text}</p>
+              )}
+              {details.duplicate_of_id && (
+                <Link
+                  className={styles.back}
+                  to={`/tickets/${projectId}/${details.duplicate_of_id}`}
+                  state={state}
+                >
+                  Исходный тикет:{" "}
+                  {details.duplicate_of_title || details.duplicate_of_id}
+                </Link>
+              )}
+            </section>
+          )}
           {details.status === "REOPENED" && details.status_reason_text && (
             <section className={styles.card}>
               <h2>Причина возврата</h2>
@@ -440,10 +533,46 @@ function TicketContent({
               {publishError}
             </p>
           )}
-          {takeError && (
+          {takeError && !confirmTake && (
             <p className={styles.error} role="alert">
               {takeError}
             </p>
+          )}
+          {confirmTake && (
+            <Modal
+              title="Взять тикет в работу?"
+              onClose={() => setConfirmTake(false)}
+              onCancel={(event) => {
+                if (taking) event.preventDefault();
+              }}
+            >
+              <p>
+                Сейчас тикет назначен на{" "}
+                {details.assignee_name || "другого разработчика"}. Вы станете
+                ответственным за тикет.
+              </p>
+              {takeError && (
+                <p className={styles.error} role="alert">
+                  {takeError}
+                </p>
+              )}
+              <div className={styles.actions}>
+                <Button
+                  autoFocus
+                  variant="secondary"
+                  disabled={taking}
+                  onClick={() => {
+                    setTakeError("");
+                    setConfirmTake(false);
+                  }}
+                >
+                  Отмена
+                </Button>
+                <Button disabled={taking} onClick={() => void takeInWork()}>
+                  {taking ? "Переводим в работу…" : "Взять в работу"}
+                </Button>
+              </div>
+            </Modal>
           )}
           {confirmDelete && (
             <Modal
@@ -536,10 +665,8 @@ function TicketContent({
                   <MobileDisclosure
                     title="Описание тикета"
                     titleId="ticket-meta-title"
-                    expanded={metadataExpanded ?? canTake}
-                    onToggle={() =>
-                      setMetadataExpanded(!(metadataExpanded ?? canTake))
-                    }
+                    expanded={metadataExpanded}
+                    onToggle={() => setMetadataExpanded(!metadataExpanded)}
                   >
                     <dl className={styles.metadata}>
                       <div>
@@ -554,6 +681,12 @@ function TicketContent({
                         <dt>Компонент</dt>
                         <dd>{details.component_name || "—"}</dd>
                       </div>
+                      {details.fixed_in_release_tag && (
+                        <div>
+                          <dt>Релиз исправления</dt>
+                          <dd>{details.fixed_in_release_tag}</dd>
+                        </div>
+                      )}
                       <div>
                         <dt>Окружение</dt>
                         <dd>{details.environment_name || "—"}</dd>
@@ -564,23 +697,7 @@ function TicketContent({
                       </div>
                       <div>
                         <dt>Ответственный ({roleLabels.Developer})</dt>
-                        <dd className={styles.assignee}>
-                          {details.assignee_name || (!canTake && "—")}
-                          {canTake && (
-                            <Button
-                              variant="primary"
-                              font="body"
-                              disabled={taking}
-                              onClick={() => void takeInWork()}
-                            >
-                              {taking
-                                ? "Переводим в работу…"
-                                : isOwnTicket
-                                  ? "Взять в работу"
-                                  : "Назначить себя"}
-                            </Button>
-                          )}
-                        </dd>
+                        <dd>{details.assignee_name || "Не назначен"}</dd>
                       </div>
                       <div>
                         <dt>Срок исправления</dt>

@@ -86,6 +86,8 @@ export interface TicketDetails extends Omit<
 > {
   description: string;
   software_name: string;
+  duplicate_of_id: string | null;
+  duplicate_of_title: string | null;
   fixes: {
     id: string;
     developer_id: string;
@@ -194,6 +196,19 @@ export const ticket = {
   async returnForRework(projectId: string, ticketId: string, reason: string) {
     const response = await api.post<TicketDetails>(
       `/software/${projectId}/tickets/${ticketId}/verify/return`,
+      { reason_text: reason },
+    );
+    return response.data;
+  },
+  async acceptRejection(projectId: string, ticketId: string) {
+    const response = await api.post<TicketDetails>(
+      `/software/${projectId}/tickets/${ticketId}/verify/accept-rejection`,
+    );
+    return response.data;
+  },
+  async reopen(projectId: string, ticketId: string, reason: string) {
+    const response = await api.post<TicketDetails>(
+      `/software/${projectId}/tickets/${ticketId}/verify/reopen`,
       { reason_text: reason },
     );
     return response.data;
