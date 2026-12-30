@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router";
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "react-router";
 import Button from "../../Components/Button/Button.tsx";
 import Header from "../../Components/Header/Header.tsx";
 import Modal from "../../Components/Modal/Modal.tsx";
@@ -154,6 +160,12 @@ function TicketContent({
   user: User;
 }) {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const view = state?.ticketView;
+  const listPath =
+    typeof view === "string" && view !== "all"
+      ? `/tickets?view=${encodeURIComponent(view)}`
+      : "/tickets";
   const [details, setDetails] = useState<TicketDetails>();
   const [loadError, setLoadError] = useState("");
   const [githubAccessRequired, setGithubAccessRequired] = useState(false);
@@ -227,7 +239,7 @@ function TicketContent({
     setDeleteError("");
     try {
       await ticket.remove(projectId, ticketId);
-      navigate("/tickets", { replace: true });
+      navigate(listPath, { replace: true });
     } catch (error) {
       setDeleteError(ticketDetailsError(error, "Не удалось удалить тикет."));
     } finally {
@@ -280,7 +292,7 @@ function TicketContent({
 
   return (
     <main className={styles.main}>
-      <Link to="/tickets" className={styles.back}>
+      <Link to={listPath} className={styles.back}>
         <span className="material-symbols-outlined" aria-hidden="true">
           arrow_back
         </span>

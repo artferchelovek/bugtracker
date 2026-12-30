@@ -8,6 +8,7 @@ import Label from "../../Components/Label/Label.tsx";
 import TicketPriorityBadge from "../../Components/TicketPriorityBadge/TicketPriorityBadge.tsx";
 import TicketStatusBadge from "../../Components/TicketStatusBadge/TicketStatusBadge.tsx";
 import { useEffect, useState } from "react";
+import type { User } from "../../logic/auth.ts";
 import { ticket, type TicketListItem } from "../../logic/ticket.ts";
 import { githubError, githubErrorCode } from "../../logic/github.ts";
 import {
@@ -24,6 +25,7 @@ import {
   type TicketFilters,
 } from "./ticketFilters.ts";
 import TicketFilterBar from "./TicketFilterBar.tsx";
+import { readTicketFilters, saveTicketFilters } from "./ticketFilterStorage.ts";
 import TicketOverview from "./TicketOverview.tsx";
 import TicketCards from "./TicketCards.tsx";
 import Button from "../../Components/Button/Button.tsx";
@@ -48,11 +50,33 @@ type TicketResult =
 
 export default function TicketsPage() {
   const { user } = useAuth();
+  if (!user) return <Navigate to="/login" />;
+
+  const projectId = localStorage.getItem("selectedProject");
+  const storageKey = `ticketFilters:${user.id}:${projectId}`;
+  return (
+    <TicketWorkspace
+      key={storageKey}
+      user={user}
+      projectId={projectId}
+      storageKey={storageKey}
+    />
+  );
+}
+
+function TicketWorkspace({
+  user,
+  projectId,
+  storageKey,
+}: {
+  user: User;
+  projectId: string | null;
+  storageKey: string;
+}) {
   const navigate = useNavigate();
   const [query, setQuery] = useSearchParams();
-  const userId = user?.id;
-  const isDeveloper = user?.role === "Developer";
-  const projectId = localStorage.getItem("selectedProject");
+  const userId = user.id;
+  const isDeveloper = user.role === "Developer";
   const availableViews = [...workspaceViews, ...ticketViews].filter(
     ([value], index, views) =>
       (!isDeveloper || value !== "created") &&
@@ -60,8 +84,13 @@ export default function TicketsPage() {
   );
   const view =
     availableViews.find(([value]) => value === query.get("view"))?.[0] ?? "all";
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<TicketFilters>({});
+  const [initial] = useState(() =>
+    projectId
+      ? readTicketFilters(storageKey, view)
+      : { search: "", filters: {} },
+  );
+  const [search, setSearch] = useState(initial.search);
+  const [filters, setFilters] = useState<TicketFilters>(initial.filters);
   const [filterDraft, setFilterDraft] = useState<TicketFilters>();
   const [referenceData, setReferenceData] = useState<{
     projectId: string;
@@ -95,6 +124,10 @@ export default function TicketsPage() {
     currentResult && "tickets" in currentResult
       ? currentResult.tickets
       : undefined;
+
+  useEffect(() => {
+    if (projectId) saveTicketFilters(storageKey, { view, search, filters });
+  }, [storageKey, projectId, view, search, filters]);
 
   useEffect(() => {
     if (!userId || !projectId) return;
@@ -160,10 +193,6 @@ export default function TicketsPage() {
       controller.abort();
     };
   }, [projectId, userId, view, searchTerm, requestKey, filters, status]);
-
-  if (!user) {
-    return <Navigate to={"/login"} />;
-  }
 
   function writeView(next: TicketView) {
     setQuery(
@@ -391,7 +420,9 @@ export default function TicketsPage() {
                             event.target.closest("a, input")
                           )
                             return;
-                          navigate(ticketHref(ticket));
+                          navigate(ticketHref(ticket), {
+                            state: { ticketView: view },
+                          });
                         }}
                       >
                         <td className={styles.input}>
@@ -402,7 +433,10 @@ export default function TicketsPage() {
                         </td>
                         <td>
                           <div className={styles.names}>
-                            <Link to={ticketHref(ticket)}>
+                            <Link
+                              to={ticketHref(ticket)}
+                              state={{ ticketView: view }}
+                            >
                               {`${ticket.title.slice(0, 50)}${ticket.title.length > 50 ? ".." : ""}`}
                             </Link>
                             <span>
@@ -440,7 +474,9 @@ export default function TicketsPage() {
                   </tbody>
                 </table>
               </div>
-              {!!tickets?.length && <TicketCards tickets={tickets} />}
+              {!!tickets?.length && (
+                <TicketCards tickets={tickets} view={view} />
+              )}
             </div>
           </div>
         </div>
