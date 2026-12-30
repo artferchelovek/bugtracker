@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
+import type { ProjectSection } from "../../../logic/project.ts";
 import {
   entryName,
   projectCount,
   projectSections,
   type ProjectEntry,
-  type ProjectSection,
 } from "./projectSections.ts";
 import styles from "./TesterPage.module.css";
 
@@ -13,11 +13,14 @@ export function ProjectEntries({
   section,
   entries,
   directory = false,
+  onDelete,
 }: {
   section: ProjectSection;
   entries: readonly ProjectEntry[];
   directory?: boolean;
+  onDelete?: (entry: ProjectEntry) => void;
 }) {
+  const { deleteLabel } = projectSections[section];
   const listClass = directory
     ? `${styles.entryList} ${styles.directoryEntries}`
     : section === "releases"
@@ -53,12 +56,13 @@ export function ProjectEntries({
               </span>
               <div>
                 <strong>{entryName(entry)}</strong>
+                {entry.email && <small>{entry.email}</small>}
                 <small>{entry.position || "Разработчик"}</small>
               </div>
             </>
           ) : (
             <>
-              <span>{entryName(entry)}</span>
+              <span className={styles.entryTitle}>{entryName(entry)}</span>
               {"is_released" in entry && (
                 <span
                   className={
@@ -70,6 +74,20 @@ export function ProjectEntries({
               )}
             </>
           )}
+          {onDelete && (
+            <button
+              type="button"
+              className={styles.deleteItem}
+              aria-label={
+                "email" in entry && entry.email
+                  ? `${deleteLabel}: ${entry.full_name}, ${entry.email}`
+                  : `${deleteLabel}: ${entryName(entry)}`
+              }
+              onClick={() => onDelete(entry)}
+            >
+              {deleteLabel}
+            </button>
+          )}
         </li>
       ))}
     </ul>
@@ -80,10 +98,12 @@ export default function ProjectCards({
   section,
   entries,
   actions,
+  canDelete,
 }: {
   section: ProjectSection;
   entries: readonly ProjectEntry[];
   actions?: ReactNode;
+  canDelete: boolean;
 }) {
   const view = projectSections[section];
   const [componentCount, setComponentCount] = useState<number>(view.preview);
@@ -91,9 +111,8 @@ export default function ProjectCards({
   const measureRef = useRef<HTMLSpanElement>(null);
   const visibleCount = section === "components" ? componentCount : view.preview;
   const showDirectory =
-    section === "components"
-      ? entries.length > 0
-      : entries.length > visibleCount;
+    entries.length > 0 &&
+    (canDelete || section === "components" || entries.length > visibleCount);
   const directoryLocation = { search: `?section=${section}` };
 
   useEffect(() => {

@@ -23,6 +23,7 @@ export default function MainPage() {
           <TesterPage
             key={`${user.id}:${projectId}`}
             userId={user.id}
+            role={user.role}
             projectId={projectId}
           />
         )}
